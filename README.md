@@ -11,6 +11,34 @@ A native SwiftUI turntable player for iPhone, designed as a free and ad-free Spo
 
 The Simulator automatically uses the built-in demo library. You can test playlists, albums, Liked Songs, pinning, repeat, Up Next, tonearm gestures, seeking, animations, and the optional vinyl crackle without a Spotify account.
 
+## Build and install on your own iPhone
+
+This repository does not include an installable `.ipa`. Apple requires every iPhone app to be signed, and a shared `.ipa` is tied to the Apple account and devices that signed it. Follow one of these paths instead.
+
+### Build from source with your own Apple ID (free)
+
+1. On a Mac, open `RecordPlayer.xcodeproj` in Xcode.
+2. Select the **RecordPlayer** target, then **Signing & Capabilities**.
+3. Change the **Team** to your own Apple ID. If Xcode says the bundle ID is taken, change it to a unique ID such as `com.yourname.recordplayer`.
+4. Connect your iPhone, trust the Mac on the phone, and enable **Developer Mode** in iPhone Settings > Privacy & Security if asked.
+5. Choose your iPhone as the run destination and press **Run** (Command-R).
+6. On first launch, open iPhone Settings > General > VPN & Device Management and trust your developer certificate.
+
+A free Apple ID build expires after 7 days. Reconnect to the Mac and press Run again to renew it. A paid Apple Developer Program account extends this to 1 year and allows TestFlight or the App Store, where anyone can install the app.
+
+If you change the bundle ID, also enter that new bundle ID in your own app on the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard).
+
+### Re-sign a released `.ipa` with your own Apple ID
+
+A `.ipa` attached to a GitHub Release was signed with someone else's certificate. It only installs on the devices that certificate allows, so it will usually fail on your iPhone. You can re-sign it on a Windows PC or Mac with a free tool such as [AltStore](https://altstore.io) or [Sideloadly](https://sideloadly.io):
+
+1. Download the `.ipa` from the GitHub Releases page.
+2. Install the re-signing tool and connect your iPhone.
+3. Sign in with your own Apple ID and select the `.ipa`.
+4. Start the install, then trust your developer certificate in iPhone Settings > General > VPN & Device Management if prompted.
+
+A re-signed build also expires after 7 days with a free Apple ID. Keep the same bundle ID (`com.zachery.recordplayer`) for the re-signed app; changing it means you must use the new bundle ID in your own Spotify developer app.
+
 ## Set up Spotify on a physical iPhone
 
 Spotify playback requires the Spotify iPhone app and a Premium account. Record Player is only a remote; sound continues to come from Spotify.
