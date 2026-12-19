@@ -71,7 +71,7 @@ struct SettingsView: View {
             }
 
             Section("Developer App Values") {
-                LabeledContent("Bundle ID", value: "com.zachery.recordplayer")
+                LabeledContent("Bundle ID", value: "com.pandauprising.recordplayer")
                 LabeledContent("Redirect URI", value: "record-player-login://spotify-callback")
                 Text("Enable the iOS SDK and Web API in Spotify’s developer dashboard. Add your Spotify account under Development Mode users.")
                     .font(.caption).foregroundStyle(.secondary)

@@ -774,7 +774,7 @@ final class SpotifyPlaybackController: NSObject, PlaybackControlling, SPTAppRemo
 }
 
 private struct SpotifyKeychain {
-    private let service = "com.zachery.recordplayer.spotify"
+    private let service = "com.pandauprising.recordplayer.spotify"
     private let account = "oauth-token"
 
     func save(_ token: SpotifyToken) throws {

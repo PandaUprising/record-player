@@ -40,7 +40,7 @@ The release `.ipa` is unsigned on purpose. A `.ipa` signed with someone else's c
 
 A sideloaded build with a free Apple ID expires after 7 days. Connect to the computer and install again to renew it. A paid Apple Developer Program account extends this to 1 year.
 
-Sideloading keeps the bundle ID `com.zachery.recordplayer`. Your own Spotify developer app must therefore use that same bundle ID, or you must change the bundle ID before signing and use the new one in Spotify.
+Sideloading keeps the bundle ID `com.pandauprising.recordplayer`. Your own Spotify developer app must therefore use that same bundle ID, or you must change the bundle ID before signing and use the new one in Spotify.
 
 ## Set up Spotify on a physical iPhone
 
@@ -49,7 +49,7 @@ Spotify playback requires the Spotify iPhone app and a Premium account. Record P
 1. Sign in to the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) and create an app.
 2. Enable the **Web API** and **iOS SDK** APIs for that app.
 3. Add this exact redirect URI: `record-player-login://spotify-callback`.
-4. Use this exact iOS bundle ID: `com.zachery.recordplayer`.
+4. Use this exact iOS bundle ID: `com.pandauprising.recordplayer`.
 5. While the app is in Spotify Development Mode, add the Spotify account you will use on your iPhone under the app's user-management section.
 6. Copy the app's public **Client ID**. Do not use or embed the Client Secret.
 7. In Xcode, choose your connected iPhone, select your Apple development team under **Signing & Capabilities**, and press **Run**.
