@@ -13,7 +13,7 @@ The Simulator automatically uses the built-in demo library. You can test playlis
 
 ## Build and install on your own iPhone
 
-This repository does not include an installable `.ipa`. Apple requires every iPhone app to be signed, and a shared `.ipa` is tied to the Apple account and devices that signed it. Follow one of these paths instead.
+An unsigned `.ipa` is attached to the [latest GitHub Release](../../releases/latest). It has no signature, so it does not install by itself. Apple requires every iPhone app to be signed with an Apple ID. Follow one of the paths below to sign or build it yourself.
 
 ### Build from source with your own Apple ID (free)
 
@@ -28,16 +28,19 @@ A free Apple ID build expires after 7 days. Reconnect to the Mac and press Run a
 
 If you change the bundle ID, also enter that new bundle ID in your own app on the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard).
 
-### Re-sign a released `.ipa` with your own Apple ID
+### Sideload the released `.ipa` with your own Apple ID
 
-A `.ipa` attached to a GitHub Release was signed with someone else's certificate. It only installs on the devices that certificate allows, so it will usually fail on your iPhone. You can re-sign it on a Windows PC or Mac with a free tool such as [AltStore](https://altstore.io) or [Sideloadly](https://sideloadly.io):
+The release `.ipa` is unsigned on purpose. A `.ipa` signed with someone else's certificate only works on the devices that certificate allows. Tools such as [Sideloadly](https://sideloadly.io) and [AltStore](https://altstore.io) replace that missing signature with your own Apple ID. This works on a Windows PC or a Mac:
 
-1. Download the `.ipa` from the GitHub Releases page.
-2. Install the re-signing tool and connect your iPhone.
-3. Sign in with your own Apple ID and select the `.ipa`.
-4. Start the install, then trust your developer certificate in iPhone Settings > General > VPN & Device Management if prompted.
+1. Download `RecordPlayer-1.0.0-unsigned.ipa` from the [latest release](../../releases/latest).
+2. Install Sideloadly and connect your iPhone to the computer.
+3. Open the `.ipa` in Sideloadly and enter your own Apple ID.
+4. Start the install. If Sideloadly asks for your Apple ID password, it uses it only to sign the app.
+5. On the iPhone, open Settings > General > VPN & Device Management and trust your developer certificate if prompted.
 
-A re-signed build also expires after 7 days with a free Apple ID. Keep the same bundle ID (`com.zachery.recordplayer`) for the re-signed app; changing it means you must use the new bundle ID in your own Spotify developer app.
+A sideloaded build with a free Apple ID expires after 7 days. Connect to the computer and install again to renew it. A paid Apple Developer Program account extends this to 1 year.
+
+Sideloading keeps the bundle ID `com.zachery.recordplayer`. Your own Spotify developer app must therefore use that same bundle ID, or you must change the bundle ID before signing and use the new one in Spotify.
 
 ## Set up Spotify on a physical iPhone
 
@@ -86,5 +89,6 @@ Tokens are kept in the iOS Keychain and refreshed automatically. The Client ID i
 - A redirect error means the dashboard URI does not exactly match `record-player-login://spotify-callback`.
 - A development-mode authorization error usually means the Spotify account has not been added to the app's allowed users.
 - If Xcode cannot sign the app, choose your Apple ID team and allow Xcode to manage signing.
+- If Sideloadly fails with an Apple ID error, sign in to your Apple account at [appleid.apple.com](https://appleid.apple.com) once, then try again.
 
 Spotify-wide search, Spotify Connect device selection, queue reordering, queue additions, and library editing are intentionally outside the current scope.
