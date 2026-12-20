@@ -31,6 +31,8 @@ final class PlayerViewModel {
     private(set) var queueErrorMessage: String?
     private(set) var repeatMode: RepeatMode = .off
     private(set) var lastSuccessfulSync: Date?
+    private(set) var lastLibraryRefresh: Date?
+    private var libraryRefreshCount = 0
     private(set) var connectionTransport: ConnectionTransport
     private(set) var currentTrack = DemoCatalog.tracks[0]
     private(set) var currentContextName: String?
@@ -38,7 +40,7 @@ final class PlayerViewModel {
     private(set) var phase: PlaybackPhase = .ready
     private(set) var connectionState: ConnectionState
     private(set) var isLoading = true
-    private(set) var isRefreshingLibrary = false
+    var isRefreshingLibrary: Bool { libraryRefreshCount > 0 }
     private(set) var errorMessage: String?
     var selectedTab: AppTab = .library
     var librarySection: LibrarySection {
@@ -185,9 +187,10 @@ final class PlayerViewModel {
     }
 
     func reloadLibrary() async {
+        let tracksRefresh = !isLoading
+        if tracksRefresh { libraryRefreshCount += 1 }
+        defer { if tracksRefresh { libraryRefreshCount -= 1 } }
         errorMessage = nil
-        if !isLoading { isRefreshingLibrary = true }
-        defer { isRefreshingLibrary = false }
         var failures: [String] = []
         async let loadedPlaylists = loadPlaylists()
         async let loadedAlbums = loadSavedAlbums()
@@ -198,7 +201,11 @@ final class PlayerViewModel {
         catch { failures.append("Albums: \(error.localizedDescription)") }
         do { likedSongs = try await loadedLikedSongs }
         catch { failures.append("Liked Songs: \(error.localizedDescription)") }
-        lastSuccessfulSync = failures.count < 3 ? Date() : lastSuccessfulSync
+        if failures.count < 3 {
+            let now = Date()
+            lastSuccessfulSync = now
+            lastLibraryRefresh = now
+        }
         if !failures.isEmpty {
             errorMessage = failures.joined(separator: "\n")
             if failures.count == 3 && !isDemo { connectionState = .failed("Library refresh failed") }
@@ -362,7 +369,7 @@ final class PlayerViewModel {
         scheduleExternalSpotifySync()
         Task { [weak self] in
             guard let self else { return }
-            let isStale = lastSuccessfulSync.map { Date().timeIntervalSince($0) > 60 } ?? true
+            let isStale = lastLibraryRefresh.map { Date().timeIntervalSince($0) > 60 } ?? true
             if isStale { await reloadLibrary() }
         }
     }

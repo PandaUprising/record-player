@@ -57,7 +57,7 @@ struct LibraryView: View {
     }
 
     @ViewBuilder private var content: some View {
-        if player.isLoading && player.visibleLibraryItems.isEmpty {
+        if (player.isLoading || player.isRefreshingLibrary) && player.visibleLibraryItems.isEmpty {
             loadingLibrary
         } else if player.visibleLibraryItems.isEmpty {
             emptyLibrary
@@ -85,11 +85,10 @@ struct LibraryView: View {
                         .padding(.vertical, 40)
                 } else {
                     LazyVGrid(columns: columns, alignment: .leading, spacing: 24) {
-                        ForEach(Array(gridItems.enumerated()), id: \.element.id) { index, item in
+                        ForEach(Array(gridItems.enumerated()), id: \.element.id) { _, item in
                             LibraryItemCard(
                                 item: item,
-                                palette: palette(at: index),
-                                isPinned: player.isPinned(item),
+                                palette: palette(for: item),
                                 action: { select(item) },
                                 onTogglePin: { togglePin(item) }
                             )
@@ -154,11 +153,11 @@ struct LibraryView: View {
                 Text("Quick Picks").font(.headline)
                 ScrollView(.horizontal) {
                     LazyHStack(spacing: 12) {
-                        ForEach(Array(player.quickPicks.enumerated()), id: \.element.id) { index, item in
+                        ForEach(player.quickPicks) { item in
                             ZStack(alignment: .topTrailing) {
                                 Button { select(item) } label: {
                                     VStack(alignment: .leading, spacing: 7) {
-                                        LibraryArtwork(item: item, palette: palette(at: index))
+                                        LibraryArtwork(item: item, palette: palette(for: item))
                                             .frame(width: 96, height: 96)
                                             .clipShape(RoundedRectangle(cornerRadius: 9))
                                         Text(item.title).font(.caption.weight(.semibold)).lineLimit(1)
@@ -167,19 +166,14 @@ struct LibraryView: View {
                                     .frame(width: 96, alignment: .leading)
                                 }
                                 .buttonStyle(.plain)
-                                .accessibilityLabel("\(item.title), pinned, \(item.itemCount) items")
+                                .accessibilityLabel("\(item.title), pinned, \(itemCountText(for: item))")
                                 .accessibilityHint("Loads this collection on the turntable")
 
-                                Button { togglePin(item) } label: {
-                                    Image(systemName: "pin.slash.fill")
-                                        .font(.system(size: 11, weight: .semibold))
-                                        .foregroundStyle(.white)
-                                        .frame(width: 26, height: 26)
-                                        .background(.ultraThinMaterial, in: Circle())
-                                }
-                                .buttonStyle(.plain)
-                                .padding(5)
-                                .accessibilityLabel("Unpin \(item.title) from Quick Picks")
+                                PinButton(
+                                    systemName: "pin.slash.fill",
+                                    label: "Unpin \(item.title) from Quick Picks",
+                                    action: { togglePin(item) }
+                                )
                             }
                             .contextMenu { pinButton(for: item) }
                         }
@@ -225,9 +219,11 @@ struct LibraryView: View {
             if player.isRefreshingLibrary {
                 Text("Updating library…")
                     .font(.caption).foregroundStyle(.secondary)
-            } else if let lastSync = player.lastSuccessfulSync {
-                Text("Library updated \(lastSync.formatted(.relative(presentation: .named)))")
-                    .font(.caption).foregroundStyle(.secondary)
+            } else if let lastRefresh = player.lastLibraryRefresh {
+                TimelineView(.periodic(from: .now, by: 60)) { _ in
+                    Text("Library updated \(lastRefresh.formatted(.relative(presentation: .named)))")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
             }
             Text(player.connectionState == .demo ? "Demo library artwork" : "Library data and artwork provided by Spotify")
                 .font(.caption).foregroundStyle(.secondary)
@@ -244,14 +240,46 @@ struct LibraryView: View {
 
     private func togglePin(_ item: LibraryItem) { player.togglePin(item); pinFeedback += 1 }
 
-    private func palette(at index: Int) -> ArtworkPalette { ArtworkPalette.allCases[index % ArtworkPalette.allCases.count] }
+    private func palette(for item: LibraryItem) -> ArtworkPalette {
+        let all = ArtworkPalette.allCases
+        let seed = item.id.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0xFFFF }
+        return all[seed % all.count]
+    }
     private func select(_ item: LibraryItem) { selectionFeedback += 1; player.select(item) }
+}
+
+private func itemCountText(for item: LibraryItem) -> String {
+    switch item.kind {
+    case .album: return "\(item.itemCount) \(item.itemCount == 1 ? "track" : "tracks")"
+    case .playlist: return "\(item.itemCount) \(item.itemCount == 1 ? "item" : "items")"
+    case .likedSongs: return "\(item.itemCount) saved \(item.itemCount == 1 ? "track" : "tracks")"
+    }
+}
+
+private struct PinButton: View {
+    let systemName: String
+    let label: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 30, height: 30)
+                .background(.ultraThinMaterial, in: Circle())
+                .overlay(Circle().stroke(.white.opacity(0.12), lineWidth: 1))
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
 }
 
 private struct LibraryItemCard: View {
     let item: LibraryItem
     let palette: ArtworkPalette
-    let isPinned: Bool
     let action: () -> Void
     let onTogglePin: () -> Void
 
@@ -281,7 +309,7 @@ private struct LibraryItemCard: View {
                             }
                         }
                     Text(item.title).font(.headline).lineLimit(2).multilineTextAlignment(.leading)
-                    Text("\(item.subtitle) · \(item.itemCount) items").font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                    Text("\(item.subtitle) · \(itemCountText(for: item))").font(.caption).foregroundStyle(.secondary).lineLimit(2)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
@@ -290,24 +318,17 @@ private struct LibraryItemCard: View {
             .accessibilityLabel(accessibilityLabel)
             .accessibilityHint("Loads this collection on the turntable")
 
-            Button(action: onTogglePin) {
-                Image(systemName: isPinned ? "pin.fill" : "pin")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 30, height: 30)
-                    .background(.ultraThinMaterial, in: Circle())
-                    .overlay(Circle().stroke(.white.opacity(0.12), lineWidth: 1))
-            }
-            .buttonStyle(.plain)
-            .padding(7)
-            .accessibilityLabel(isPinned ? "Unpin \(item.title) from Quick Picks" : "Pin \(item.title) to Quick Picks")
+            PinButton(
+                systemName: "pin",
+                label: "Pin \(item.title) to Quick Picks",
+                action: onTogglePin
+            )
         }
     }
 
     private var accessibilityLabel: String {
-        var parts = [item.title, "\(item.itemCount) items", item.subtitle]
+        var parts = [item.title, itemCountText(for: item), item.subtitle]
         if let visibilityLabel { parts.append(visibilityLabel) }
-        if isPinned { parts.append("Pinned") }
         return parts.joined(separator: ", ")
     }
 }
