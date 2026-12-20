@@ -38,6 +38,7 @@ final class PlayerViewModel {
     private(set) var phase: PlaybackPhase = .ready
     private(set) var connectionState: ConnectionState
     private(set) var isLoading = true
+    private(set) var isRefreshingLibrary = false
     private(set) var errorMessage: String?
     var selectedTab: AppTab = .library
     var librarySection: LibrarySection {
@@ -185,6 +186,8 @@ final class PlayerViewModel {
 
     func reloadLibrary() async {
         errorMessage = nil
+        if !isLoading { isRefreshingLibrary = true }
+        defer { isRefreshingLibrary = false }
         var failures: [String] = []
         async let loadedPlaylists = loadPlaylists()
         async let loadedAlbums = loadSavedAlbums()

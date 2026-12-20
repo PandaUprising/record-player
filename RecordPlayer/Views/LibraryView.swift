@@ -3,20 +3,14 @@ import UIKit
 
 struct LibraryView: View {
     @Environment(PlayerViewModel.self) private var player
-    private let columns = [GridItem(.flexible(), spacing: 16), GridItem(.flexible(), spacing: 16)]
+    private let columns = [GridItem(.adaptive(minimum: 150), spacing: 16)]
     @State private var selectionFeedback = 0
     @State private var pinFeedback = 0
 
     var body: some View {
         @Bindable var player = player
         VStack(spacing: 0) {
-            Picker("Library section", selection: $player.librarySection) {
-                ForEach(LibrarySection.allCases) { Text($0.title).tag($0) }
-            }
-            .pickerStyle(.segmented)
-            .padding(.horizontal, 20)
-            .padding(.top, 10)
-
+            sectionChips
             content
         }
         .background(Color(.systemGroupedBackground))
@@ -25,14 +19,47 @@ struct LibraryView: View {
         .navigationTitle("Your Records")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button { Task { await player.reloadLibrary() } } label: { Image(systemName: "arrow.clockwise") }
-                    .accessibilityLabel("Refresh library")
+                Button { Task { await player.reloadLibrary() } } label: {
+                    if player.isRefreshingLibrary {
+                        ProgressView()
+                    } else {
+                        Image(systemName: "arrow.clockwise")
+                    }
+                }
+                .disabled(player.isRefreshingLibrary)
+                .accessibilityLabel(player.isRefreshingLibrary ? "Refreshing library" : "Refresh library")
             }
         }
     }
 
+    private var sectionChips: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                ForEach(LibrarySection.allCases) { section in
+                    let isSelected = player.librarySection == section
+                    Button { player.librarySection = section } label: {
+                        Text(section.title)
+                            .font(.subheadline.weight(.semibold))
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 8)
+                            .foregroundStyle(isSelected ? .white : .primary)
+                            .background(isSelected ? Color.pink : Color(.secondarySystemBackground), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
+                }
+            }
+            .padding(.horizontal, 20)
+        }
+        .scrollIndicators(.hidden)
+        .padding(.top, 10)
+        .padding(.bottom, 4)
+    }
+
     @ViewBuilder private var content: some View {
-        if player.visibleLibraryItems.isEmpty {
+        if player.isLoading && player.visibleLibraryItems.isEmpty {
+            loadingLibrary
+        } else if player.visibleLibraryItems.isEmpty {
             emptyLibrary
         } else if player.librarySection == .likedSongs {
             likedSongsLibrary
@@ -41,17 +68,33 @@ struct LibraryView: View {
         }
     }
 
+    private var gridItems: [LibraryItem] {
+        player.visibleLibraryItems.filter { !player.isPinned($0) }
+    }
+
     private var gridLibrary: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 statusCard
                 quickPicks
-                LazyVGrid(columns: columns, alignment: .leading, spacing: 24) {
-                    ForEach(Array(player.visibleLibraryItems.enumerated()), id: \.element.id) { index, item in
-                        LibraryItemCard(item: item, palette: palette(at: index), isPinned: player.isPinned(item)) {
-                            select(item)
+                if gridItems.isEmpty {
+                    Text("Everything here is pinned in Quick Picks.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .center)
+                        .padding(.vertical, 40)
+                } else {
+                    LazyVGrid(columns: columns, alignment: .leading, spacing: 24) {
+                        ForEach(Array(gridItems.enumerated()), id: \.element.id) { index, item in
+                            LibraryItemCard(
+                                item: item,
+                                palette: palette(at: index),
+                                isPinned: player.isPinned(item),
+                                action: { select(item) },
+                                onTogglePin: { togglePin(item) }
+                            )
+                            .contextMenu { pinButton(for: item) }
                         }
-                        .contextMenu { pinButton(for: item) }
                     }
                 }
                 attribution
@@ -59,6 +102,34 @@ struct LibraryView: View {
             .padding(20)
         }
         .refreshable { await player.reloadLibrary() }
+    }
+
+    private var loadingLibrary: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                statusCard
+                LazyVGrid(columns: columns, alignment: .leading, spacing: 24) {
+                    ForEach(0..<4, id: \.self) { _ in
+                        VStack(alignment: .leading, spacing: 10) {
+                            RoundedRectangle(cornerRadius: 10)
+                                .fill(Color(.secondarySystemBackground))
+                                .aspectRatio(1, contentMode: .fit)
+                            RoundedRectangle(cornerRadius: 4)
+                                .fill(Color(.secondarySystemBackground))
+                                .frame(height: 17)
+                            RoundedRectangle(cornerRadius: 4)
+                                .fill(Color(.secondarySystemBackground))
+                                .frame(width: 96, height: 12)
+                        }
+                        .accessibilityHidden(true)
+                    }
+                }
+                ProgressView("Loading your library…")
+                    .frame(maxWidth: .infinity)
+            }
+            .padding(20)
+        }
+        .accessibilityElement(children: .combine)
     }
 
     private var likedSongsLibrary: some View {
@@ -84,17 +155,32 @@ struct LibraryView: View {
                 ScrollView(.horizontal) {
                     LazyHStack(spacing: 12) {
                         ForEach(Array(player.quickPicks.enumerated()), id: \.element.id) { index, item in
-                            Button { select(item) } label: {
-                                VStack(alignment: .leading, spacing: 7) {
-                                    LibraryArtwork(item: item, palette: palette(at: index))
-                                        .frame(width: 96, height: 96)
-                                        .clipShape(RoundedRectangle(cornerRadius: 9))
-                                    Text(item.title).font(.caption.weight(.semibold)).lineLimit(1)
-                                    Label("Pinned", systemImage: "pin.fill").font(.caption2).foregroundStyle(.secondary)
+                            ZStack(alignment: .topTrailing) {
+                                Button { select(item) } label: {
+                                    VStack(alignment: .leading, spacing: 7) {
+                                        LibraryArtwork(item: item, palette: palette(at: index))
+                                            .frame(width: 96, height: 96)
+                                            .clipShape(RoundedRectangle(cornerRadius: 9))
+                                        Text(item.title).font(.caption.weight(.semibold)).lineLimit(1)
+                                        Text("Pinned").font(.caption2).foregroundStyle(.secondary)
+                                    }
+                                    .frame(width: 96, alignment: .leading)
                                 }
-                                .frame(width: 96, alignment: .leading)
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("\(item.title), pinned, \(item.itemCount) items")
+                                .accessibilityHint("Loads this collection on the turntable")
+
+                                Button { togglePin(item) } label: {
+                                    Image(systemName: "pin.slash.fill")
+                                        .font(.system(size: 11, weight: .semibold))
+                                        .foregroundStyle(.white)
+                                        .frame(width: 26, height: 26)
+                                        .background(.ultraThinMaterial, in: Circle())
+                                }
+                                .buttonStyle(.plain)
+                                .padding(5)
+                                .accessibilityLabel("Unpin \(item.title) from Quick Picks")
                             }
-                            .buttonStyle(.plain)
                             .contextMenu { pinButton(for: item) }
                         }
                     }
@@ -135,15 +221,28 @@ struct LibraryView: View {
     }
 
     private var attribution: some View {
-        Text(player.connectionState == .demo ? "Demo library artwork" : "Library data and artwork provided by Spotify")
-            .font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.vertical, 8)
+        VStack(spacing: 4) {
+            if player.isRefreshingLibrary {
+                Text("Updating library…")
+                    .font(.caption).foregroundStyle(.secondary)
+            } else if let lastSync = player.lastSuccessfulSync {
+                Text("Library updated \(lastSync.formatted(.relative(presentation: .named)))")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Text(player.connectionState == .demo ? "Demo library artwork" : "Library data and artwork provided by Spotify")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 8)
     }
 
     @ViewBuilder private func pinButton(for item: LibraryItem) -> some View {
-        Button { player.togglePin(item); pinFeedback += 1 } label: {
+        Button { togglePin(item) } label: {
             Label(player.isPinned(item) ? "Unpin" : "Pin to Quick Picks", systemImage: player.isPinned(item) ? "pin.slash" : "pin")
         }
     }
+
+    private func togglePin(_ item: LibraryItem) { player.togglePin(item); pinFeedback += 1 }
 
     private func palette(at index: Int) -> ArtworkPalette { ArtworkPalette.allCases[index % ArtworkPalette.allCases.count] }
     private func select(_ item: LibraryItem) { selectionFeedback += 1; player.select(item) }
@@ -154,28 +253,62 @@ private struct LibraryItemCard: View {
     let palette: ArtworkPalette
     let isPinned: Bool
     let action: () -> Void
+    let onTogglePin: () -> Void
+
+    private var visibilityLabel: String? {
+        if item.isCollaborative { return "Collaborative" }
+        if item.isPublic == false { return "Private" }
+        return nil
+    }
 
     var body: some View {
-        Button(action: action) {
-            VStack(alignment: .leading, spacing: 10) {
-                LibraryArtwork(item: item, palette: palette)
-                    .aspectRatio(1, contentMode: .fit)
-                    .clipShape(RoundedRectangle(cornerRadius: 10))
-                    .overlay(alignment: .topTrailing) {
-                        if isPinned { Image(systemName: "pin.fill").padding(9).background(.ultraThinMaterial, in: Circle()).padding(7) }
-                    }
-                Text(item.title).font(.headline).lineLimit(2).multilineTextAlignment(.leading)
-                Text("\(item.subtitle) · \(item.itemCount) tracks").font(.caption).foregroundStyle(.secondary).lineLimit(2)
-                if item.isCollaborative || item.isPublic == false {
-                    Text(item.isCollaborative ? "Collaborative" : "Private").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+        ZStack(alignment: .topTrailing) {
+            Button(action: action) {
+                VStack(alignment: .leading, spacing: 10) {
+                    LibraryArtwork(item: item, palette: palette)
+                        .aspectRatio(1, contentMode: .fit)
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                        .overlay(alignment: .bottomLeading) {
+                            if let visibilityLabel {
+                                Text(visibilityLabel)
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 4)
+                                    .background(.ultraThinMaterial, in: Capsule())
+                                    .padding(7)
+                                    .accessibilityHidden(true)
+                            }
+                        }
+                    Text(item.title).font(.headline).lineLimit(2).multilineTextAlignment(.leading)
+                    Text("\(item.subtitle) · \(item.itemCount) items").font(.caption).foregroundStyle(.secondary).lineLimit(2)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
+            .buttonStyle(.plain)
+            .accessibilityLabel(accessibilityLabel)
+            .accessibilityHint("Loads this collection on the turntable")
+
+            Button(action: onTogglePin) {
+                Image(systemName: isPinned ? "pin.fill" : "pin")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 30, height: 30)
+                    .background(.ultraThinMaterial, in: Circle())
+                    .overlay(Circle().stroke(.white.opacity(0.12), lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            .padding(7)
+            .accessibilityLabel(isPinned ? "Unpin \(item.title) from Quick Picks" : "Pin \(item.title) to Quick Picks")
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("\(item.title), \(item.itemCount) tracks, \(item.subtitle)")
-        .accessibilityHint("Loads this collection on the turntable")
+    }
+
+    private var accessibilityLabel: String {
+        var parts = [item.title, "\(item.itemCount) items", item.subtitle]
+        if let visibilityLabel { parts.append(visibilityLabel) }
+        if isPinned { parts.append("Pinned") }
+        return parts.joined(separator: ", ")
     }
 }
 
@@ -216,10 +349,20 @@ private struct LibraryArtwork: View {
         GeometryReader { proxy in
             ZStack {
                 LinearGradient(colors: palette.colors, startPoint: .topLeading, endPoint: .bottomTrailing)
-                if let image { Image(uiImage: image).resizable().scaledToFill() }
-                else if item.artworkURL != nil { ProgressView().tint(.white) }
-                else if item.kind == .likedSongs { Image(systemName: "heart.fill").font(.system(size: 54)).foregroundStyle(.white) }
-                else { Image(systemName: "record.circle").font(.system(size: 54, weight: .thin)).foregroundStyle(.white.opacity(0.9)) }
+                if let image {
+                    Image(uiImage: image).resizable().scaledToFill()
+                } else {
+                    Image(systemName: item.kind == .likedSongs ? "heart.fill" : "record.circle")
+                        .font(.system(size: 54, weight: item.kind == .likedSongs ? .regular : .thin))
+                        .foregroundStyle(.white.opacity(item.artworkURL != nil ? 0.55 : 0.9))
+                    if item.artworkURL != nil {
+                        ProgressView()
+                            .tint(.white)
+                            .scaleEffect(0.7)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                            .padding(8)
+                    }
+                }
             }
             .clipped()
             .task(id: "\(item.artworkURL?.absoluteString ?? "fallback")#\(Int(max(proxy.size.width, proxy.size.height)))") {
