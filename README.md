@@ -77,7 +77,7 @@ The Simulator automatically uses the built-in demo library. You can test playlis
 
 An unsigned `.ipa` is attached to the [latest GitHub Release](../../releases/latest). It has no signature, so it does not install by itself. Apple requires every iPhone app to be signed with an Apple ID. Pick one of the two paths below.
 
-### Option A: Sideload the released `.ipa`
+### Option A: Sideload the released `.ipa` (free)
 
 The release `.ipa` is unsigned on purpose. A `.ipa` signed with someone else's certificate only works on the devices that certificate allows. Tools such as [Sideloadly](https://sideloadly.io) and [AltStore](https://altstore.io) replace that missing signature with your own Apple ID. This works on a Windows PC or a Mac.
 
