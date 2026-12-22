@@ -41,7 +41,7 @@ Record Player is a remote control for Spotify, not a music player. Sound keeps c
 
 **Launch film** — 18 seconds, 1920 × 1080, 60 fps, with sound. It shows the library on iPhone and Mac, the iPhone landscape player, and the Mac lock screen player.
 
-https://github.com/user-attachments/assets/836f22da-9f88-4637-ad56-2f1625ad99bc
+https://github.com/user-attachments/assets/9cf516db-bf46-4041-b1af-15ff122f84dc
 
 The full-quality file ([`LaunchVideo/RecordPlayer-Launch.mp4`](LaunchVideo/RecordPlayer-Launch.mp4), 19 MB) is in the repository.
 

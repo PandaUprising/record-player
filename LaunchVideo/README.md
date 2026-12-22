@@ -5,7 +5,7 @@ An 18-second launch film for Record Player, directed with
 
 **Watch:** 1920 × 1080, 60 fps, stereo, 18.0 s. The file is `RecordPlayer-Launch.mp4` in this folder (19 MB).
 
-https://github.com/user-attachments/assets/836f22da-9f88-4637-ad56-2f1625ad99bc
+https://github.com/user-attachments/assets/9cf516db-bf46-4041-b1af-15ff122f84dc
 
 ## Photos
 

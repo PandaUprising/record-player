@@ -996,88 +996,106 @@ def draw_iphone_library(c, cx, cy, w, angle, t, alpha=1.0, pressed=0.0):
     c.restore()
 
 
-# ------------------------------------------------------------------ iPhone landscape (full bleed)
+# ------------------------------------------------------------------ iPhone landscape (phone on the desk)
+
+# The same iPhone as the library shot (375 x 812 pt), turned on its side: screen 812 x 375 pt,
+# 11 pt bezel, 51 pt screen radius. Shown at 2x in the middle of the frame with the room around
+# it, so the shot reads as a phone in landscape, not as a tablet screen.
+LAND_W, LAND_H = 812.0, 375.0
+LAND_SCALE = 2.0
+LAND_TILT = -2.0
+LAND_CX, LAND_CY = 960.0, 570.0
 
 
 def landscape_layout():
-    cy, h = 1008.0, 72.0
+    """Control capsule in landscape screen points (812 x 375)."""
+    cy, h = 342.0, 48.0
     xs = {}
-    x = 24.0
-    xs["title"] = (x, cy); x += 138 + 10
-    xs["prev"] = (x + 19, cy); x += 38 + 7
-    xs["play"] = (x + 26, cy); x += 52 + 7
-    xs["next"] = (x + 19, cy); x += 38 + 10
-    xs["shuffle"] = (x + 19, cy); x += 38 + 5
-    xs["repeat"] = (x + 19, cy); x += 38 + 5
-    xs["queue"] = (x + 19, cy); x += 38 + 14
-    xs["slider"] = (x + 80, cy); x += 160 + 14
-    xs["tune"] = (x + 24, cy); x += 48 + 22
+    x = 15.0
+    xs["title"] = (x, cy - 6); xs["artist"] = (x, cy + 8); x += 92 + 8
+    xs["prev"] = (x + 13, cy); x += 26 + 4
+    xs["play"] = (x + 17, cy); x += 34 + 4
+    xs["next"] = (x + 13, cy); x += 26 + 8
+    xs["shuffle"] = (x + 11, cy); x += 22 + 4
+    xs["repeat"] = (x + 11, cy); x += 22 + 4
+    xs["queue"] = (x + 11, cy); x += 22 + 10
+    xs["slider"] = (x + 50, cy - 3); x += 100 + 10
+    xs["tune"] = (x + 14, cy); x += 28 + 16
     w = x
-    x0 = 960 - w / 2
-    L = {"capsule": (x0, cy - h / 2, w, h)}
+    x0 = LAND_W / 2 - w / 2
+    L = {"capsule": (x0, cy - h / 2, w, h), "slider_half": 50.0}
     for k, (px, py) in xs.items():
         L[k] = (x0 + px, py)
-    L["slider_half"] = 80.0
     return L
 
 
 def draw_landscape(c, t, acc, aux):
-    """Full-bleed iPhone landscape player (7.8-11.4 s)."""
+    """iPhone landscape player (7.8-11.4 s): the phone on its side in the dark room."""
     L = landscape_layout()
-    # phone body backdrop
-    c.clear(skcol((7, 6, 11)))
-    glow(c, W / 2 + 120 * sin(t * 0.4), H / 2, 1150, acc["glow1"], 0.30)
-    glow(c, 300, 880, 700, acc["glow2"], 0.22)
+    draw_bg(c, acc, t, base=(10, 9, 14), strength=0.85)
+    glow(c, LAND_CX, LAND_CY + 20, 980, acc["primary"], 0.10)
 
+    # phone arrives formed on the cut, then settles
     z = 1.0 + 0.035 * (1 - ease_out(c01((t - 7.8) / 0.45)))
+    soft_shadow(c, LAND_CX, LAND_CY + 400 * z, 760 * z, 46 * z, 0.50)
+
     c.save()
-    c.translate(W / 2, H / 2)
+    c.translate(LAND_CX, LAND_CY)
     c.scale(z, z)
-    c.translate(-W / 2, -H / 2)
+    c.rotate(LAND_TILT)
+    c.scale(LAND_SCALE, LAND_SCALE)
+    c.translate(-LAND_W / 2, -LAND_H / 2)
+
+    # titanium body, same finish as the library phone
+    body = sk.Path()
+    body.addRRect(sk.RRect.MakeRectXY(sk.Rect.MakeXYWH(-11, -11, 834, 397), 62, 62))
+    c.drawPath(body, sk.Paint(AntiAlias=True, Shader=linear((-11, -11), (823, 386), [((96, 96, 108), 1.0), ((48, 48, 57), 1.0),
+                                                                                     ((24, 24, 30), 1.0), ((66, 66, 78), 1.0)])))
+    c.drawPath(body, sk.Paint(AntiAlias=True, Color=skcol((255, 255, 255), 0.18), Style=sk.Paint.kStroke_Style, StrokeWidth=1.1))
+    # side buttons: volume on the bottom edge, power on the top edge (portrait left -> bottom)
+    rrect(c, 150, 385, 62, 4, 2, fill=(52, 52, 61))
+    rrect(c, 230, 385, 62, 4, 2, fill=(52, 52, 61))
+    rrect(c, 210, -14, 96, 4, 2, fill=(52, 52, 61))
+
+    # screen
     scr = sk.Path()
-    scr.addRRect(sk.RRect.MakeRectXY(sk.Rect.MakeXYWH(22, 22, W - 44, H - 44), 62, 62))
+    scr.addRRect(sk.RRect.MakeRectXY(sk.Rect.MakeXYWH(0, 0, LAND_W, LAND_H), 51, 51))
     c.save()
     c.clipPath(scr, doAntiAlias=True)
     c.drawPaint(sk.Paint(Color=skcol((10, 9, 16))))
     # backdrop: blurred cover + glows
-    bx = -40 + 24 * sin(t * 0.3)
+    bx = -6 + 10 * sin(t * 0.3)
     if t < T_SWEEP_B:
-        draw_image(c, img("bg_low_tide.png"), bx, -30, W + 80, H + 60, 0.44, sk.BlendMode.kPlus)
+        draw_image(c, img("bg_low_tide.png"), bx, -4, LAND_W + 12, LAND_H + 8, 0.44, sk.BlendMode.kPlus)
     else:
         mix_bg = ease(c01((t - T_SWEEP_B) / 0.7))
         if mix_bg < 0.999:
-            draw_image(c, img("bg_low_tide.png"), bx, -30, W + 80, H + 60, 0.44 * (1 - mix_bg), sk.BlendMode.kPlus)
-        draw_image(c, img("bg_mirage.png"), bx, -30, W + 80, H + 60, 0.44 * mix_bg, sk.BlendMode.kPlus)
-    glow(c, 0.26 * W + 60 * sin(t * 0.5), 0.30 * H, 880, acc["glow1"], 0.42)
-    glow(c, 0.80 * W + 70 * cos(t * 0.44 + 1), 0.74 * H, 900, acc["glow2"], 0.42)
-    glow(c, 0.55 * W, 0.5 * H, 640, acc["primary"], 0.16)
+            draw_image(c, img("bg_low_tide.png"), bx, -4, LAND_W + 12, LAND_H + 8, 0.44 * (1 - mix_bg), sk.BlendMode.kPlus)
+        draw_image(c, img("bg_mirage.png"), bx, -4, LAND_W + 12, LAND_H + 8, 0.44 * mix_bg, sk.BlendMode.kPlus)
+    glow(c, 0.26 * LAND_W + 24 * sin(t * 0.5), 0.30 * LAND_H, 380, acc["glow1"], 0.42)
+    glow(c, 0.80 * LAND_W + 28 * cos(t * 0.44 + 1), 0.74 * LAND_H, 390, acc["glow2"], 0.42)
+    glow(c, 0.55 * LAND_W, 0.5 * LAND_H, 280, acc["primary"], 0.16)
     c.save()
-    c.translate(W / 2, H / 2)
-    c.scale(1.0, H / W)
-    vg = sk.GradientShader.MakeRadial(center=sk.Point(0, 0), radius=0.62 * W,
+    c.translate(LAND_W / 2, LAND_H / 2)
+    c.scale(1.0, LAND_H / LAND_W)
+    vg = sk.GradientShader.MakeRadial(center=sk.Point(0, 0), radius=0.62 * LAND_W,
                                       colors=[skcol((0, 0, 0), 0), skcol((0, 0, 0), 0.28), skcol((0, 0, 0), 0.62)], positions=[0.5, 0.8, 1.0])
     c.drawPaint(sk.Paint(Shader=vg))
     c.restore()
 
     # gentle push-in on the showcase and controls
-    c.save()
     lpush = 1.0 + 0.016 * c01((t - 7.8) / 3.6)
-    c.translate(W / 2, 540)
+    c.save()
+    c.translate(LAND_W / 2, 168)
     c.scale(lpush, lpush)
-    c.translate(-W / 2, -540)
+    c.translate(-LAND_W / 2, -168)
 
-    # burst on track change: a wave from the record
-    wave = c01((t - T_SWEEP_B) / 0.62)
-    if 0 < wave < 1:
-        rr = mix(180, 1000, ease_out(wave))
-        circle(c, 1259, 528, rr, stroke=mix_rgb(acc["light"], acc["primary"], 0.4), alpha=0.34 * (1 - wave) ** 1.5, sw=4)
-
+    D = 272.0
+    R = D / 2
     # showcase (arrives already formed on the cut, then settles)
     appear = ease_out(c01((t - 7.8) / 0.42))
     enter = 0.76 + 0.24 * appear
-    D = 776.0
-    R = D / 2
-    cx, cy = 980 + (1 - appear) * -34, 528
+    cx, cy = LAND_W / 2 + (1 - appear) * -18, 176.0
     sleeve_side = 0.86 * D
     sleeve_cx, record_cx = cx - 0.43 * D, cx + 0.36 * D
     switching = t >= T_SWEEP_B
@@ -1090,10 +1108,17 @@ def draw_landscape(c, t, acc, aux):
     if t > 8.5:
         e = t - 8.5
         arm_angle += 0.55 * np.exp(-e * 10) * sin(e * 34)
+
+    # burst on track change: a wave from the record
+    wave = c01((t - T_SWEEP_B) / 0.62)
+    if 0 < wave < 1:
+        rr = mix(64, 360, ease_out(wave))
+        circle(c, record_cx, cy, rr, stroke=mix_rgb(acc["light"], acc["primary"], 0.4), alpha=0.34 * (1 - wave) ** 1.5, sw=1.8)
+
     soft_shadow(c, sleeve_cx + 0.02 * D, cy + 0.07 * D, 0.56 * D, 0.56 * D, 0.42 * enter)
     glow(c, record_cx, cy, R * 1.9, acc["primary"], 0.26 * enter)
     if switching and mix_p < 0.999:
-        a_old = (1 - mix_p)
+        a_old = 1 - mix_p
         draw_sleeve(c, sleeve_cx, cy, sleeve_side, -2.5, old["cover"], a_old)
         draw_record(c, record_cx, cy, R, spin(t), acc["label"], a_old, with_shadow=True, title_text=old["label"])
         pop = 1.0 + 0.04 * sin(pi * mix_p)
@@ -1112,17 +1137,18 @@ def draw_landscape(c, t, acc, aux):
     # needle landing ripple at 8.5
     land = c01((t - 8.5) / 0.5)
     if 0 < land < 1:
-        circle(c, 1519, 762, mix(20, 150, ease_out(land)), stroke=(255, 255, 255), alpha=0.4 * (1 - land) ** 1.6, sw=3)
+        circle(c, record_cx + 0.335 * D, cy + 0.302 * D, mix(7, 54, ease_out(land)), stroke=(255, 255, 255),
+               alpha=0.4 * (1 - land) ** 1.6, sw=1.7)
 
     # controls capsule
     cap_enter = 0.84 + 0.16 * ease_out(c01((t - 7.82) / 0.4))
     cap_alpha = 1.0
     c.save()
-    c.translate(0, (1 - cap_enter) * 26)
+    c.translate(0, (1 - cap_enter) * 12)
     x0, y0, w0, h0 = L["capsule"]
-    soft_shadow(c, 960, y0 + h0 + 10, 400, 22, 0.45 * cap_alpha)
+    soft_shadow(c, LAND_W / 2, y0 + h0 + 5, 200, 12, 0.45 * cap_alpha)
     rrect(c, x0, y0, w0, h0, h0 / 2, fill=(22, 20, 32), alpha=0.62 * cap_alpha)
-    rrect(c, x0, y0, w0, h0, h0 / 2, stroke=(255, 255, 255), alpha=0.16 * cap_alpha, sw=1.3)
+    rrect(c, x0, y0, w0, h0, h0 / 2, stroke=(255, 255, 255), alpha=0.16 * cap_alpha, sw=0.7)
     c.save()
     clip = sk.Path()
     clip.addRRect(sk.RRect.MakeRectXY(sk.Rect.MakeXYWH(x0, y0, w0, h0), h0 / 2, h0 / 2))
@@ -1131,58 +1157,59 @@ def draw_landscape(c, t, acc, aux):
     c.restore()
 
     tx, tcy = L["title"]
+    ax, acy = L["artist"]
     if old is not None and mix_p < 1.0:
-        text(c, old["title"], tx, tcy - 8, 17, weight=700, col=WHITE, alpha=(1 - mix_p) * cap_alpha, align="l")
-        text(c, old["artist"], tx, tcy + 11, 13, weight=500, col=WHITE, alpha=0.62 * (1 - mix_p) * cap_alpha, align="l")
-    text(c, track["title"], tx, tcy - 8, 17, weight=700, col=WHITE, alpha=(mix_p if old is not None else 1.0) * cap_alpha, align="l")
-    text(c, track["artist"], tx, tcy + 11, 13, weight=500, col=WHITE, alpha=0.62 * (mix_p if old is not None else 1.0) * cap_alpha, align="l")
+        text(c, old["title"], tx, tcy, 12.5, weight=700, col=WHITE, alpha=(1 - mix_p) * cap_alpha, align="l")
+        text(c, old["artist"], ax, acy, 9.5, weight=500, col=WHITE, alpha=0.62 * (1 - mix_p) * cap_alpha, align="l")
+    text(c, track["title"], tx, tcy, 12.5, weight=700, col=WHITE, alpha=(mix_p if old is not None else 1.0) * cap_alpha, align="l")
+    text(c, track["artist"], ax, acy, 9.5, weight=500, col=WHITE, alpha=0.62 * (mix_p if old is not None else 1.0) * cap_alpha, align="l")
 
-    icon(c, "prev", *L["prev"], 12, WHITE, 0.92 * cap_alpha)
+    icon(c, "prev", *L["prev"], 9.0, WHITE, 0.92 * cap_alpha)
     press = ease_out(c01((t - 9.82) / 0.12)) * (1 - ease(c01((t - 9.98) / 0.18))) if t >= 9.82 else 0.0
-    circle(c, *L["play"], 26 * (1 - 0.08 * press), fill=acc["primary"], alpha=cap_alpha)
-    icon(c, "pause", L["play"][0], L["play"][1], 12.5, (16, 14, 20), cap_alpha)
-    icon(c, "next", *L["next"], 12, WHITE, 0.92 * cap_alpha)
-    icon(c, "shuffle", *L["shuffle"], 11, WHITE, 0.82 * cap_alpha)
-    icon(c, "repeat", *L["repeat"], 11, WHITE, 0.82 * cap_alpha)
-    icon(c, "queue", *L["queue"], 11, WHITE, 0.82 * cap_alpha)
+    circle(c, *L["play"], 17 * (1 - 0.08 * press), fill=acc["primary"], alpha=cap_alpha)
+    icon(c, "pause", L["play"][0], L["play"][1], 8.6, (16, 14, 20), cap_alpha)
+    icon(c, "next", *L["next"], 9.0, WHITE, 0.92 * cap_alpha)
+    icon(c, "shuffle", *L["shuffle"], 8.2, WHITE, 0.82 * cap_alpha)
+    icon(c, "repeat", *L["repeat"], 8.2, WHITE, 0.82 * cap_alpha)
+    icon(c, "queue", *L["queue"], 8.2, WHITE, 0.82 * cap_alpha)
     sx, sy = L["slider"]
     sh = L["slider_half"]
     prog = (0.36 + 0.02 * (t - 7.8)) if track is TRACKS["low_tide"] else 0.08 + 0.03 * (t - T_SWEEP_B)
-    rrect(c, sx - sh, sy - 6, 2 * sh, 3.4, 1.7, fill=WHITE, alpha=0.2 * cap_alpha)
-    rrect(c, sx - sh, sy - 6, 2 * sh * c01(prog), 3.4, 1.7, fill=acc["primary"], alpha=cap_alpha)
-    circle(c, sx - sh + 2 * sh * c01(prog), sy - 4.3, 6.2, fill=acc["primary"], alpha=cap_alpha)
-    text(c, "1:34" if track is TRACKS["low_tide"] else "0:18", sx - sh, sy + 15, 10.5, weight=500, col=WHITE, alpha=0.6 * cap_alpha, align="l")
-    text(c, track["duration"], sx + sh, sy + 15, 10.5, weight=500, col=WHITE, alpha=0.6 * cap_alpha, align="r")
-    circle(c, *L["tune"], 23, fill=(255, 255, 255), alpha=0.10 * cap_alpha)
-    circle(c, *L["tune"], 23, stroke=(255, 255, 255), alpha=0.14 * cap_alpha, sw=1.0)
-    icon(c, "tune", *L["tune"], 9.5, WHITE, 0.85 * cap_alpha, sw=0.2)
+    rrect(c, sx - sh, sy - 1.5, 2 * sh, 2.6, 1.3, fill=WHITE, alpha=0.2 * cap_alpha)
+    rrect(c, sx - sh, sy - 1.5, 2 * sh * c01(prog), 2.6, 1.3, fill=acc["primary"], alpha=cap_alpha)
+    circle(c, sx - sh + 2 * sh * c01(prog), sy - 0.2, 4.0, fill=acc["primary"], alpha=cap_alpha)
+    text(c, "1:34" if track is TRACKS["low_tide"] else "0:18", sx - sh, sy + 11, 7.6, weight=500, col=WHITE, alpha=0.6 * cap_alpha, align="l")
+    text(c, track["duration"], sx + sh, sy + 11, 7.6, weight=500, col=WHITE, alpha=0.6 * cap_alpha, align="r")
+    circle(c, *L["tune"], 14, fill=(255, 255, 255), alpha=0.10 * cap_alpha)
+    circle(c, *L["tune"], 14, stroke=(255, 255, 255), alpha=0.14 * cap_alpha, sw=0.7)
+    icon(c, "tune", *L["tune"], 6.2, WHITE, 0.85 * cap_alpha, sw=0.2)
     c.restore()
 
-    c.restore()
-    # dynamic island on the left edge (phone in landscape)
-    rrect(c, 40, 512 - 46, 27, 92, 13.5, fill=(4, 4, 6))
-    circle(c, 53.5, 576, 4.2, fill=(16, 18, 28), alpha=0.9)
-    c.restore()
-    # bezel line
-    c.drawPath(scr, sk.Paint(AntiAlias=True, Color=skcol((255, 255, 255), 0.14), Style=sk.Paint.kStroke_Style, StrokeWidth=2.0))
+    # touch indicator on Next at 9.52-10.15 (screen points)
+    ta = c01((t - 9.52) / 0.12) * (1 - c01((t - 10.15) / 0.2))
+    if ta > 0:
+        nx, ny = L["next"][0], L["next"][1]
+        circle(c, nx, ny, 11, fill=WHITE, alpha=0.20 * ta)
+        circle(c, nx, ny, 11, stroke=WHITE, alpha=0.55 * ta, sw=0.9)
+        ripple(c, nx, ny, c01((t - 9.8) / 0.35), WHITE, 9, 24, 0.6, sw=1.1)
     c.restore()
 
-    # --- editorial copy
+    # glass sheen
+    c.drawPaint(sk.Paint(Shader=linear((0, 0), (300, 190), [((255, 255, 255), 0.07), ((255, 255, 255), 0.0)])))
+    c.restore()
+    # screen edge, then the Dynamic Island on the left edge (phone in landscape)
+    c.drawPath(scr, sk.Paint(AntiAlias=True, Color=skcol((255, 255, 255), 0.14), Style=sk.Paint.kStroke_Style, StrokeWidth=0.9))
+    rrect(c, 11, 127.5, 35, 120, 17.5, fill=(4, 4, 6))
+    circle(c, 28.5, 226, 3.2, fill=(16, 18, 28), alpha=0.9)
+    c.restore()
+
+    # --- editorial copy (frame space, above the phone)
     if 7.95 <= t < 9.12:
         a = span(t, 7.95, 8.25) * (1 - span(t, 9.0, 9.12, ease_in))
         headline(c, "Turn the phone.", alpha=a, y=96 + (1 - span(t, 7.95, 8.3)) * 12, size=48)
     elif 9.14 <= t < 11.18:
         a = span(t, 9.14, 9.42) * (1 - span(t, 11.02, 11.18, ease_in))
         headline(c, "The record fills the screen.", alpha=a, y=96 + (1 - span(t, 9.14, 9.46)) * 12, size=46)
-
-    # --- touch indicator on Next at 9.6-10.2
-    ta = c01((t - 9.52) / 0.12) * (1 - c01((t - 10.15) / 0.2))
-    if ta > 0:
-        nx, ny = L["next"][0], L["next"][1]
-        circle(c, nx, ny, 22, fill=WHITE, alpha=0.20 * ta)
-        circle(c, nx, ny, 22, stroke=WHITE, alpha=0.55 * ta, sw=1.6)
-        rip = c01((t - 9.8) / 0.35)
-        ripple(c, nx, ny, rip, WHITE, 18, 46, 0.6)
 
 
 # ------------------------------------------------------------------ Mac lock screen (full bleed)
