@@ -509,7 +509,7 @@ final class PlayerViewModelTests: XCTestCase {
             playbackController: PlaybackSpy(),
             libraryService: LibrarySpy(),
             cracklePlayer: CrackleSpy(),
-            authorization: nil,
+            authorization: AuthorizationSpy(),
             defaults: defaults,
             forceDemo: false
         )
@@ -571,7 +571,7 @@ final class PlayerViewModelTests: XCTestCase {
             playbackController: PlaybackSpy(),
             libraryService: spy,
             cracklePlayer: CrackleSpy(),
-            authorization: nil,
+            authorization: AuthorizationSpy(),
             defaults: defaults,
             forceDemo: false
         )
@@ -590,7 +590,7 @@ final class PlayerViewModelTests: XCTestCase {
             playbackController: playback,
             libraryService: LibrarySpy(),
             cracklePlayer: CrackleSpy(),
-            authorization: nil,
+            authorization: AuthorizationSpy(),
             defaults: defaults,
             forceDemo: false
         )
@@ -611,7 +611,7 @@ final class PlayerViewModelTests: XCTestCase {
             libraryService: LibrarySpy(),
             currentPlaybackService: web,
             cracklePlayer: CrackleSpy(),
-            authorization: nil,
+            authorization: AuthorizationSpy(token: "test-token"),
             defaults: defaults,
             forceDemo: false
         )
@@ -649,7 +649,7 @@ final class PlayerViewModelTests: XCTestCase {
             libraryService: DemoPersonalLibraryService(),
             currentPlaybackService: web,
             cracklePlayer: CrackleSpy(),
-            authorization: nil,
+            authorization: AuthorizationSpy(token: "test-token"),
             defaults: defaults,
             forceDemo: false
         )
@@ -770,4 +770,28 @@ private final class CrackleSpy: VinylEffectPlaying {
     }
 
     func stop() { stopCount += 1 }
+}
+
+/// A fake authorization that never reads the real Keychain. With no token it behaves
+/// like a signed-out app; with a token it lets the App Remote and Web API paths run.
+@MainActor
+private final class AuthorizationSpy: SpotifyAuthorizing {
+    var token: String?
+    var requiresScopeUpgrade = false
+    var hasStoredAuthorization: Bool { token != nil }
+
+    init(token: String? = nil) { self.token = token }
+
+    func authorize(clientID: String) async throws -> String {
+        guard let token else { throw PlayerError.authorizationRequired }
+        return token
+    }
+
+    func validAccessToken(clientID: String) async throws -> String {
+        guard let token else { throw PlayerError.authorizationRequired }
+        return token
+    }
+
+    func invalidateAccessToken() {}
+    func clear() { token = nil }
 }

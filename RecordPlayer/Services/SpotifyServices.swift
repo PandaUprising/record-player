@@ -57,7 +57,17 @@ private struct TokenResponse: Decodable {
 }
 
 @MainActor
-final class SpotifyAuthorizationService: NSObject, ASWebAuthenticationPresentationContextProviding {
+protocol SpotifyAuthorizing: AnyObject {
+    var hasStoredAuthorization: Bool { get }
+    var requiresScopeUpgrade: Bool { get }
+    func authorize(clientID: String) async throws -> String
+    func validAccessToken(clientID: String) async throws -> String
+    func invalidateAccessToken()
+    func clear()
+}
+
+@MainActor
+final class SpotifyAuthorizationService: NSObject, SpotifyAuthorizing, ASWebAuthenticationPresentationContextProviding {
     static let redirectURI = URL(string: "record-player-login://spotify-callback")!
     static let scopes = [
         "app-remote-control",
@@ -228,7 +238,7 @@ final class SpotifyCurrentPlaybackService: CurrentPlaybackServicing, WebPlayback
     private struct Image: Decodable { let url: URL }
     private struct Context: Decodable { let uri: String }
 
-    private let authorization: SpotifyAuthorizationService
+    private let authorization: any SpotifyAuthorizing
     private let clientID: String
     private let session: URLSession
     private struct CachedArtwork {
@@ -239,7 +249,7 @@ final class SpotifyCurrentPlaybackService: CurrentPlaybackServicing, WebPlayback
     private var artworkCache: [URL: CachedArtwork] = [:]
     private var currentDurationMilliseconds = 0
 
-    init(authorization: SpotifyAuthorizationService, clientID: String, session: URLSession = .shared) {
+    init(authorization: any SpotifyAuthorizing, clientID: String, session: URLSession = .shared) {
         self.authorization = authorization
         self.clientID = clientID
         self.session = session
@@ -411,11 +421,11 @@ final class SpotifyPersonalLibraryService: PersonalLibraryServicing {
     }
     private struct SavedTracksPage: Decodable { let total: Int }
     private struct Profile: Decodable { let id: String }
-    private let authorization: SpotifyAuthorizationService
+    private let authorization: any SpotifyAuthorizing
     private let clientID: String
     private let session: URLSession
 
-    init(authorization: SpotifyAuthorizationService, clientID: String, session: URLSession = .shared) {
+    init(authorization: any SpotifyAuthorizing, clientID: String, session: URLSession = .shared) {
         self.authorization = authorization
         self.clientID = clientID
         self.session = session
@@ -555,11 +565,11 @@ final class SpotifyPlaybackQueueService: PlaybackQueueServicing {
     private struct Album: Decodable { let name: String; let images: [Image] }
     private struct Image: Decodable { let url: URL }
 
-    private let authorization: SpotifyAuthorizationService
+    private let authorization: any SpotifyAuthorizing
     private let clientID: String
     private let session: URLSession
 
-    init(authorization: SpotifyAuthorizationService, clientID: String, session: URLSession = .shared) {
+    init(authorization: any SpotifyAuthorizing, clientID: String, session: URLSession = .shared) {
         self.authorization = authorization
         self.clientID = clientID
         self.session = session

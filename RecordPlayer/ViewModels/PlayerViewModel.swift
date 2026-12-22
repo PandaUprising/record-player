@@ -12,7 +12,7 @@ final class PlayerViewModel {
     static let defaultVinylColour: VinylColourChoice = .automatic
     static let defaultPlinthFinish: PlinthFinish = .midnight
     private let cracklePlayer: any VinylEffectPlaying
-    private let authorization: SpotifyAuthorizationService?
+    private let authorization: (any SpotifyAuthorizing)?
     private let defaults: UserDefaults
     private let isDemo: Bool
     var savedSpotifyPlaylists: [SavedSpotifyPlaylist] = []
@@ -178,7 +178,7 @@ final class PlayerViewModel {
         currentPlaybackService: (any CurrentPlaybackServicing)? = nil,
         queueService: (any PlaybackQueueServicing)? = nil,
         cracklePlayer: (any VinylEffectPlaying)? = nil,
-        authorization: SpotifyAuthorizationService? = nil,
+        authorization: (any SpotifyAuthorizing)? = nil,
         defaults: UserDefaults = .standard,
         forceDemo: Bool? = nil
     ) {
@@ -193,7 +193,8 @@ final class PlayerViewModel {
         self.currentPlaybackService = currentPlaybackService
         self.queueService = queueService ?? DemoPlaybackQueueService()
         self.cracklePlayer = cracklePlayer ?? VinylCracklePlayer()
-        self.authorization = authorization ?? (isDemo ? nil : SpotifyAuthorizationService())
+        // The app passes the real authorization service; nil means no Spotify login.
+        self.authorization = isDemo ? nil : authorization
         self.defaults = defaults
         clientID = defaults.string(forKey: Keys.clientID) ?? ""
         shuffleEnabled = defaults.object(forKey: Keys.shuffle) as? Bool ?? false
@@ -527,7 +528,7 @@ final class PlayerViewModel {
         }
     }
 
-    private func configureLiveServices(clientID: String, accessToken: String, authorization: SpotifyAuthorizationService) async throws {
+    private func configureLiveServices(clientID: String, accessToken: String, authorization: any SpotifyAuthorizing) async throws {
         let livePlayback = SpotifyPlaybackController(clientID: clientID)
         let liveLibrary = SpotifyPersonalLibraryService(authorization: authorization, clientID: clientID)
         let webPlayback = SpotifyCurrentPlaybackService(authorization: authorization, clientID: clientID)

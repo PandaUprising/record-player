@@ -36,7 +36,7 @@ final class SleeveFlightCoordinator {
 }
 
 struct RootView: View {
-    @State private var player = PlayerViewModel()
+    @State private var player = PlayerViewModel(authorization: SpotifyAuthorizationService())
     @State private var artworkImageStore = ArtworkImageStore()
     @State private var powerState = PowerStateMonitor()
     @State private var sleeveFlight = SleeveFlightCoordinator()
