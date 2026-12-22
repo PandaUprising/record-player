@@ -5,6 +5,29 @@ An 18-second launch film for Record Player, directed with
 
 **Watch:** `RecordPlayer-Launch.mp4` — 1920 × 1080, 60 fps, stereo, 18.0 s.
 
+[![Play the launch film](photos/endcard.jpg)](RecordPlayer-Launch.mp4)
+
+## Photos
+
+Six stills for READMEs and store pages, all 1920 × 1080 JPG, in `photos/`.
+
+![Mac window and iPhone library side by side, with the line "Your library, on Mac and iPhone."](photos/hero.jpg)
+
+| iPhone library | iPhone landscape player |
+| :---: | :---: |
+| ![iPhone library: Your Records](photos/iphone-library.jpg) | ![iPhone landscape player: Mirage in violet](photos/iphone-landscape.jpg) |
+
+| Mac library window | Mac lock screen player |
+| :---: | :---: |
+| ![Mac library window: Blue Hours in teal](photos/mac-library.jpg) | ![Mac lock screen player: Afterglow in coral, unlock box open](photos/mac-lockscreen.jpg) |
+
+![End card: app icon, name and tagline](photos/endcard.jpg)
+
+All six are drawn from the same scene as the film. They are reconstructions,
+not screen captures. `python film.py photos` rebuilds them. Embedded copy and
+the mouse cursor are hidden in the photo versions, except in `hero.jpg`.
+They use the demo library, not live Spotify data.
+
 ## What it shows
 
 | Time | Shot | Copy |
@@ -61,6 +84,7 @@ python covers.py          # draws assets/ (covers, icon cut-out, vinyl, backdrop
 python score.py           # writes audio/score.wav
 python film.py render     # composes out/picture.mp4 from film.py (H.264, CRF 15)
 python film.py final      # muxes audio with measured loudness -> RecordPlayer-Launch.mp4
+python film.py photos     # writes the six README stills to photos/
 ```
 
 `tools/cinetic-studio/scripts/stage.py` is Cinetic Studio's render/mix

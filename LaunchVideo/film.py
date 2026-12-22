@@ -49,6 +49,11 @@ T_CLICK, T_NEXT, T_TAP = 3.30, 9.82, 6.02
 T_SWEEP_A, T_SWEEP_B = 3.30, 9.86
 T_LOCK_NEXT = 12.86
 
+# photo mode: stills for docs get no headline copy and no cursor
+SILENT_COPY = False
+HIDE_CURSOR = False
+PHOTOS = HERE / "photos"
+
 
 # ------------------------------------------------------------------ helpers
 
@@ -719,7 +724,7 @@ def progress_bar(c, cx, y, half, p, acc_rgb, alpha=1.0, knob=5.5, height=3.0, li
 
 
 def headline(c, s, alpha=1.0, y=94, size=46, weight=600, rise=0.0, tracking=-0.005):
-    if alpha <= 0.004:
+    if SILENT_COPY or alpha <= 0.004:
         return
     text(c, s, W / 2, y + rise, size, weight=weight, col=WHITE, alpha=alpha, tracking=tracking)
 
@@ -1347,7 +1352,7 @@ def draw_lockscreen(c, t, acc, aux):
     headline(c, "It even takes over your lock screen.", alpha=a, y=100 + (1 - span(t, 11.62, 12.0)) * 12, size=44)
 
     # cursor: goes to Next, presses it, then moves to the unlock pill and hovers
-    ca = c01((t - 12.10) / 0.2) * (1 - c01((t - 15.1) / 0.2))
+    ca = 0.0 if HIDE_CURSOR else c01((t - 12.10) / 0.2) * (1 - c01((t - 15.1) / 0.2))
     if ca > 0:
         x0, y0 = 1330.0, 900.0
         nx1, ny1 = 1094.0, 784.0
@@ -1475,7 +1480,7 @@ def draw_library(c, t, acc, aux):
             ripple(c, tx, ty, c01((t - T_TAP) / 0.5), PINK, 10, 64, 0.7, 2.6)
 
     # ---------------- cursor (Mac part)
-    ca = c01((t - 2.52) / 0.2) * (1 - c01((t - 4.95) / 0.22))
+    ca = 0.0 if HIDE_CURSOR else c01((t - 2.52) / 0.2) * (1 - c01((t - 4.95) / 0.22))
     if ca > 0:
         p = ease(c01((t - 2.58) / 0.66))
         x0, y0 = 1290, 820
@@ -1624,6 +1629,42 @@ def cmd_render():
     print(out)
 
 
+def cmd_photos():
+    """Save README stills (no copy, no cursor except the hero)."""
+    global SILENT_COPY, HIDE_CURSOR
+    PHOTOS.mkdir(exist_ok=True)
+
+    def save(name, rgb):
+        path = PHOTOS / name
+        cv2.imwrite(str(path), cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 94])
+        print(path, rgb.shape)
+
+    def grab():
+        data = SURFACE.makeImageSnapshot().toarray(colorType=sk.kRGBA_8888_ColorType, alphaType=sk.kPremul_AlphaType)
+        return cv2.cvtColor(data, cv2.COLOR_RGBA2RGB)
+
+    # iPhone library on its own, like a product photo
+    c = SURFACE.getCanvas()
+    c.save()
+    c.resetMatrix()
+    acc = AC["ocean"]
+    draw_bg(c, acc, 0.0, base=(10, 9, 15), strength=0.95)
+    glow(c, 960, 540, 760, acc["primary"], 0.14)
+    glow(c, 960, 610, 520, PINK, 0.12)
+    draw_iphone_library(c, 960, 540, 412, 0.0, 0.0, 1.0, 0.0)
+    c.restore()
+    save("iphone-library.jpg", grab())
+
+    HIDE_CURSOR = True
+    save("hero.jpg", render_frame(int(round(6.55 * FPS))))
+    SILENT_COPY = True
+    save("mac-library.jpg", render_frame(int(round(4.75 * FPS))))
+    save("iphone-landscape.jpg", render_frame(int(round(10.90 * FPS))))
+    save("mac-lockscreen.jpg", render_frame(int(round(14.80 * FPS))))
+    SILENT_COPY = False
+    save("endcard.jpg", render_frame(int(round(17.30 * FPS))))
+
+
 def cmd_final():
     import stage as st
     picture = OUT / "picture.mp4"
@@ -1649,3 +1690,5 @@ if __name__ == "__main__":
         cmd_render()
     elif cmd == "final":
         cmd_final()
+    elif cmd == "photos":
+        cmd_photos()

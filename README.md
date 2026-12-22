@@ -2,6 +2,8 @@
 
 **A native SwiftUI turntable player for iPhone. A free, ad-free Spotify remote with a vinyl feel.**
 
+![Mac library window and iPhone library side by side](LaunchVideo/photos/hero.jpg)
+
 ![Platform](https://img.shields.io/badge/platform-iOS%2017%2B-black)
 ![Framework](https://img.shields.io/badge/UI-SwiftUI-blue)
 ![Language](https://img.shields.io/badge/Swift-6.0-orange)
@@ -14,6 +16,7 @@ Record Player is a remote control for Spotify, not a music player. Sound keeps c
 ## Contents
 
 - [Features](#features)
+- [Launch video and photos](#launch-video-and-photos)
 - [Requirements](#requirements)
 - [Run the Simulator demo](#run-the-simulator-demo)
 - [Install on your iPhone](#install-on-your-iphone)
@@ -33,6 +36,22 @@ Record Player is a remote control for Spotify, not a music player. Sound keeps c
 - **Up Next** shows Spotify's queue. Tap a track to start it now.
 - **Demo mode** in the Simulator, with no Spotify account needed.
 - **Privacy first.** No ads, no tracking. Tokens stay in the iOS Keychain.
+
+## Launch video and photos
+
+[![Play the launch film](LaunchVideo/photos/endcard.jpg)](LaunchVideo/RecordPlayer-Launch.mp4)
+
+**[Watch the launch film](LaunchVideo/RecordPlayer-Launch.mp4)** — 18 seconds, 1920 × 1080, 60 fps, with sound. It shows the library on iPhone and Mac, the iPhone landscape player, and the Mac lock screen player.
+
+| iPhone library | iPhone landscape player |
+| :---: | :---: |
+| ![iPhone library: Your Records](LaunchVideo/photos/iphone-library.jpg) | ![iPhone landscape player: Mirage in violet](LaunchVideo/photos/iphone-landscape.jpg) |
+
+| Mac library window | Mac lock screen player |
+| :---: | :---: |
+| ![Mac library window: Blue Hours in teal](LaunchVideo/photos/mac-library.jpg) | ![Mac lock screen player: Afterglow in coral, unlock box open](LaunchVideo/photos/mac-lockscreen.jpg) |
+
+The film and the photos are drawn from code to match the app's layouts, with the demo library. They are not screen recordings. The video, the photos and the scripts that make them live in [`LaunchVideo/`](LaunchVideo/).
 
 ## Requirements
 
