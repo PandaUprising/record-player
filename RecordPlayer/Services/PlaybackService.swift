@@ -2,7 +2,7 @@ import AVFoundation
 import Foundation
 
 enum PlayerError: LocalizedError, Equatable {
-    case notConnected, spotifyNotInstalled, authorizationRequired, invalidResponse, rateLimited, forbidden, offline
+    case notConnected, spotifyNotInstalled, authorizationRequired, invalidResponse, rateLimited, forbidden, offline, noActiveDevice
     case message(String)
 
     var errorDescription: String? {
@@ -14,6 +14,7 @@ enum PlayerError: LocalizedError, Equatable {
         case .rateLimited: "Spotify is busy. Please wait a moment and try again."
         case .forbidden: "Spotify Premium is required for remote playback."
         case .offline: "You appear to be offline."
+        case .noActiveDevice: "Spotify has no active device. Open Spotify on this iPhone, then try again."
         case .message(let message): message
         }
     }
@@ -22,7 +23,8 @@ enum PlayerError: LocalizedError, Equatable {
 @MainActor
 protocol PlaybackControlling: AnyObject {
     var snapshots: AsyncStream<PlaybackSnapshot> { get }
-    func connect(accessToken: String, wakeURI: String?) async throws
+    var disconnects: AsyncStream<Void> { get }
+    func connect(accessToken: String) async throws
     func handleOpenURL(_ url: URL) -> Bool
     func disconnect()
     func play(contextURI: String?) async throws
@@ -32,6 +34,25 @@ protocol PlaybackControlling: AnyObject {
     func seek(to progress: Double) async throws
     func setShuffle(_ enabled: Bool) async throws
     func setRepeat(_ mode: RepeatMode) async throws
+    func playTrack(uri: String) async throws
+    /// Opens Spotify and starts the given playlist, album or track. Used only when
+    /// playback is started on purpose and Spotify has no active device for the Web API.
+    func openAndPlay(uri: String) async throws
+}
+
+/// Controls the Spotify session that is already active through the Web API. Used when
+/// App Remote is not connected. Resume and pause keep the current session (for example
+/// Spotify DJ) instead of starting a new context.
+@MainActor
+protocol WebPlaybackControlling: AnyObject {
+    func resume() async throws
+    func pause() async throws
+    func skipForward() async throws
+    func skipBackward() async throws
+    func seek(to progress: Double) async throws
+    func setShuffle(_ enabled: Bool) async throws
+    func setRepeat(_ mode: RepeatMode) async throws
+    func play(contextURI: String) async throws
     func playTrack(uri: String) async throws
 }
 
@@ -86,10 +107,11 @@ final class DemoPlaybackController: PlaybackControlling {
         self.continuation = continuation
         continuation.yield(self.snapshot)
     }
+    lazy var disconnects: AsyncStream<Void> = AsyncStream { _ in }
 
     init(tracks: [PlayerTrack] = DemoCatalog.tracks) { self.tracks = tracks }
 
-    func connect(accessToken: String, wakeURI: String? = nil) async throws { continuation?.yield(snapshot) }
+    func connect(accessToken: String) async throws { continuation?.yield(snapshot) }
     func handleOpenURL(_ url: URL) -> Bool { false }
     func disconnect() {}
 
@@ -136,6 +158,8 @@ final class DemoPlaybackController: PlaybackControlling {
         isPlaying = true
         continuation?.yield(snapshot)
     }
+
+    func openAndPlay(uri: String) async throws { try await playTrack(uri: uri) }
 
     func advance(by seconds: TimeInterval) {
         guard isPlaying else { return }

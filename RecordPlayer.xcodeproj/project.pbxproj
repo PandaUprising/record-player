@@ -23,6 +23,26 @@
 		AA0000100000000000000010 /* VinylAppearanceSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000110000000000000011 /* VinylAppearanceSheet.swift */; };
 		AA0000110000000000000011 /* ArtworkColourAnalyzer.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000120000000000000012 /* ArtworkColourAnalyzer.swift */; };
 		AA0000120000000000000012 /* ArtworkImageStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000130000000000000013 /* ArtworkImageStore.swift */; };
+		AB0000010000000000000001 /* RecordPlayerMacApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC0000010000000000000001 /* RecordPlayerMacApp.swift */; };
+		AB0000020000000000000002 /* MacAppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC0000020000000000000002 /* MacAppModel.swift */; };
+		AB0000030000000000000003 /* MacArtwork.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC0000030000000000000003 /* MacArtwork.swift */; };
+		AB0000040000000000000004 /* TurntableViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC0000040000000000000004 /* TurntableViews.swift */; };
+		AB0000050000000000000005 /* MainWindowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC0000050000000000000005 /* MainWindowView.swift */; };
+		AB0000060000000000000006 /* MacSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC0000060000000000000006 /* MacSettingsView.swift */; };
+		AB0000070000000000000007 /* MacSpotifyAuth.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC0000070000000000000007 /* MacSpotifyAuth.swift */; };
+		AB0000080000000000000008 /* MacSpotifyWebAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC0000080000000000000008 /* MacSpotifyWebAPI.swift */; };
+		AB0000090000000000000009 /* SpotifyDesktopController.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC0000090000000000000009 /* SpotifyDesktopController.swift */; };
+		AB00000A000000000000000A /* LyricsCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC00000A000000000000000A /* LyricsCore.swift */; };
+		AB00000B000000000000000B /* LyricsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC00000B000000000000000B /* LyricsService.swift */; };
+		AB00000C000000000000000C /* LyricsPanelView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC00000C000000000000000C /* LyricsPanelView.swift */; };
+		AB00000D000000000000000D /* LockScreenController.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC00000D000000000000000D /* LockScreenController.swift */; };
+		AB00000E000000000000000E /* LockScreenView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC00000E000000000000000E /* LockScreenView.swift */; };
+		AB00000F000000000000000F /* Album.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000020000000000000002 /* Album.swift */; };
+		AB0000140000000000000014 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = BC0000140000000000000014 /* Assets.xcassets */; };
+		AB0000100000000000000010 /* LyricsCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC00000A000000000000000A /* LyricsCore.swift */; };
+		AB0000110000000000000011 /* LyricsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC0000130000000000000013 /* LyricsTests.swift */; };
+		AB0000120000000000000012 /* XCTest.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = BB00000C000000000000000C /* XCTest.framework */; };
+		AB0000130000000000000013 /* SkyLightWindow in Frameworks */ = {isa = PBXBuildFile; productRef = 890000020000000000000002 /* SkyLightWindow */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -54,17 +74,39 @@
 		BB0000110000000000000011 /* VinylAppearanceSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VinylAppearanceSheet.swift; sourceTree = "<group>"; };
 		BB0000120000000000000012 /* ArtworkColourAnalyzer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArtworkColourAnalyzer.swift; sourceTree = "<group>"; };
 		BB0000130000000000000013 /* ArtworkImageStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArtworkImageStore.swift; sourceTree = "<group>"; };
+		BC0000010000000000000001 /* RecordPlayerMacApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordPlayerMacApp.swift; sourceTree = "<group>"; };
+		BC0000020000000000000002 /* MacAppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacAppModel.swift; sourceTree = "<group>"; };
+		BC0000030000000000000003 /* MacArtwork.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacArtwork.swift; sourceTree = "<group>"; };
+		BC0000040000000000000004 /* TurntableViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TurntableViews.swift; sourceTree = "<group>"; };
+		BC0000050000000000000005 /* MainWindowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainWindowView.swift; sourceTree = "<group>"; };
+		BC0000060000000000000006 /* MacSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSettingsView.swift; sourceTree = "<group>"; };
+		BC0000070000000000000007 /* MacSpotifyAuth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSpotifyAuth.swift; sourceTree = "<group>"; };
+		BC0000080000000000000008 /* MacSpotifyWebAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSpotifyWebAPI.swift; sourceTree = "<group>"; };
+		BC0000090000000000000009 /* SpotifyDesktopController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpotifyDesktopController.swift; sourceTree = "<group>"; };
+		BC00000A000000000000000A /* LyricsCore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LyricsCore.swift; sourceTree = "<group>"; };
+		BC00000B000000000000000B /* LyricsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LyricsService.swift; sourceTree = "<group>"; };
+		BC00000C000000000000000C /* LyricsPanelView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LyricsPanelView.swift; sourceTree = "<group>"; };
+		BC00000D000000000000000D /* LockScreenController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LockScreenController.swift; sourceTree = "<group>"; };
+		BC00000E000000000000000E /* LockScreenView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LockScreenView.swift; sourceTree = "<group>"; };
+		BC00000F000000000000000F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		BC0000100000000000000010 /* RecordPlayerMac.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = RecordPlayerMac.entitlements; sourceTree = "<group>"; };
+		BC0000140000000000000014 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		BC0000110000000000000011 /* RecordPlayerMac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = RecordPlayerMac.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		BC0000120000000000000012 /* RecordPlayerMacTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RecordPlayerMacTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		BC0000130000000000000013 /* LyricsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LyricsTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		FF0000010000000000000001 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (AA00000F000000000000000F /* SpotifyiOS in Frameworks */,); runOnlyForDeploymentPostprocessing = 0; };
 		FF0000020000000000000002 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (AA00000B000000000000000B /* XCTest.framework in Frameworks */,); runOnlyForDeploymentPostprocessing = 0; };
+		450000030000000000000003 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (AB0000130000000000000013 /* SkyLightWindow in Frameworks */,); runOnlyForDeploymentPostprocessing = 0; };
+		450000040000000000000004 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (AB0000120000000000000012 /* XCTest.framework in Frameworks */,); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
 		110000010000000000000001 = {
 			isa = PBXGroup;
-			children = (110000020000000000000002 /* RecordPlayer */, 110000090000000000000009 /* RecordPlayerTests */, 1100000A000000000000000A /* Frameworks */, 1100000B000000000000000B /* Products */);
+			children = (110000020000000000000002 /* RecordPlayer */, 110000090000000000000009 /* RecordPlayerTests */, 120000010000000000000001 /* RecordPlayerMac */, 120000090000000000000009 /* RecordPlayerMacTests */, 1100000A000000000000000A /* Frameworks */, 1100000B000000000000000B /* Products */);
 			sourceTree = "<group>";
 		};
 		110000020000000000000002 /* RecordPlayer */ = {isa = PBXGroup; children = (110000030000000000000003 /* App */, 110000040000000000000004 /* Models */, 110000050000000000000005 /* Services */, 110000060000000000000006 /* ViewModels */, 110000070000000000000007 /* Views */, 1100000D000000000000000D /* Utilities */, 110000080000000000000008 /* Resources */); path = RecordPlayer; sourceTree = "<group>"; };
@@ -78,7 +120,16 @@
 		110000080000000000000008 /* Resources */ = {isa = PBXGroup; children = (BB0000090000000000000009 /* Assets.xcassets */,); path = Resources; sourceTree = "<group>"; };
 		110000090000000000000009 /* RecordPlayerTests */ = {isa = PBXGroup; children = (BB00000A000000000000000A /* PlayerViewModelTests.swift */,); path = RecordPlayerTests; sourceTree = "<group>"; };
 		1100000A000000000000000A /* Frameworks */ = {isa = PBXGroup; children = (BB00000C000000000000000C /* XCTest.framework */,); name = Frameworks; sourceTree = "<group>"; };
-		1100000B000000000000000B /* Products */ = {isa = PBXGroup; children = (BB00000B000000000000000B /* RecordPlayer.app */, BB00000D000000000000000D /* RecordPlayerTests.xctest */); name = Products; sourceTree = "<group>"; };
+		1100000B000000000000000B /* Products */ = {isa = PBXGroup; 			children = (BB00000B000000000000000B /* RecordPlayer.app */, BB00000D000000000000000D /* RecordPlayerTests.xctest */, BC0000110000000000000011 /* RecordPlayerMac.app */, BC0000120000000000000012 /* RecordPlayerMacTests.xctest */); name = Products; sourceTree = "<group>"; };
+		120000010000000000000001 /* RecordPlayerMac */ = {isa = PBXGroup; children = (120000020000000000000002 /* App */, 120000030000000000000003 /* Playback */, 120000040000000000000004 /* Lyrics */, 120000050000000000000005 /* LockScreen */, 120000060000000000000006 /* Utilities */, 120000070000000000000007 /* Views */, 120000080000000000000008 /* Resources */); path = RecordPlayerMac; sourceTree = "<group>"; };
+		120000020000000000000002 /* App */ = {isa = PBXGroup; children = (BC0000010000000000000001 /* RecordPlayerMacApp.swift */, BC0000020000000000000002 /* MacAppModel.swift */); path = App; sourceTree = "<group>"; };
+		120000030000000000000003 /* Playback */ = {isa = PBXGroup; children = (BC0000070000000000000007 /* MacSpotifyAuth.swift */, BC0000080000000000000008 /* MacSpotifyWebAPI.swift */, BC0000090000000000000009 /* SpotifyDesktopController.swift */); path = Playback; sourceTree = "<group>"; };
+		120000040000000000000004 /* Lyrics */ = {isa = PBXGroup; children = (BC00000A000000000000000A /* LyricsCore.swift */, BC00000B000000000000000B /* LyricsService.swift */, BC00000C000000000000000C /* LyricsPanelView.swift */); path = Lyrics; sourceTree = "<group>"; };
+		120000050000000000000005 /* LockScreen */ = {isa = PBXGroup; children = (BC00000D000000000000000D /* LockScreenController.swift */, BC00000E000000000000000E /* LockScreenView.swift */); path = LockScreen; sourceTree = "<group>"; };
+		120000060000000000000006 /* Utilities */ = {isa = PBXGroup; children = (BC0000030000000000000003 /* MacArtwork.swift */); path = Utilities; sourceTree = "<group>"; };
+		120000070000000000000007 /* Views */ = {isa = PBXGroup; children = (BC0000040000000000000004 /* TurntableViews.swift */, BC0000050000000000000005 /* MainWindowView.swift */, BC0000060000000000000006 /* MacSettingsView.swift */); path = Views; sourceTree = "<group>"; };
+		120000080000000000000008 /* Resources */ = {isa = PBXGroup; children = (BC0000140000000000000014 /* Assets.xcassets */, BC00000F000000000000000F /* Info.plist */, BC0000100000000000000010 /* RecordPlayerMac.entitlements */); path = Resources; sourceTree = "<group>"; };
+		120000090000000000000009 /* RecordPlayerMacTests */ = {isa = PBXGroup; children = (BC0000130000000000000013 /* LyricsTests.swift */); path = RecordPlayerMacTests; sourceTree = "<group>"; };
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -105,12 +156,35 @@
 			productReference = BB00000D000000000000000D /* RecordPlayerTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
+		EF0000030000000000000003 /* RecordPlayerMac */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 230000040000000000000004 /* Build configuration list for PBXNativeTarget "RecordPlayerMac" */;
+			buildPhases = (340000030000000000000003 /* Sources */, 450000030000000000000003 /* Frameworks */, 460000030000000000000003 /* Resources */);
+			buildRules = ();
+			dependencies = ();
+			name = RecordPlayerMac;
+			productName = RecordPlayerMac;
+			productReference = BC0000110000000000000011 /* RecordPlayerMac.app */;
+			packageProductDependencies = (890000020000000000000002 /* SkyLightWindow */,);
+			productType = "com.apple.product-type.application";
+		};
+		EF0000040000000000000004 /* RecordPlayerMacTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 230000050000000000000005 /* Build configuration list for PBXNativeTarget "RecordPlayerMacTests" */;
+			buildPhases = (340000040000000000000004 /* Sources */, 450000040000000000000004 /* Frameworks */, 460000040000000000000004 /* Resources */);
+			buildRules = ();
+			dependencies = ();
+			name = RecordPlayerMacTests;
+			productName = RecordPlayerMacTests;
+			productReference = BC0000120000000000000012 /* RecordPlayerMacTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
 		DD0000010000000000000001 /* Project object */ = {
 			isa = PBXProject;
-			attributes = {BuildIndependentTargetsInParallel = 1; LastSwiftUpdateCheck = 2700; LastUpgradeCheck = 2700; TargetAttributes = {EE0000010000000000000001 = {CreatedOnToolsVersion = 27.0;}; EE0000020000000000000002 = {CreatedOnToolsVersion = 27.0; TestTargetID = EE0000010000000000000001;};};};
+			attributes = {BuildIndependentTargetsInParallel = 1; LastSwiftUpdateCheck = 2700; LastUpgradeCheck = 2700; TargetAttributes = {EE0000010000000000000001 = {CreatedOnToolsVersion = 27.0;}; EE0000020000000000000002 = {CreatedOnToolsVersion = 27.0; TestTargetID = EE0000010000000000000001;}; EF0000030000000000000003 = {CreatedOnToolsVersion = 27.0;}; EF0000040000000000000004 = {CreatedOnToolsVersion = 27.0;};};};
 			buildConfigurationList = 220000030000000000000003 /* Build configuration list for PBXProject "RecordPlayer" */;
 			compatibilityVersion = "Xcode 14.0";
 			developmentRegion = en;
@@ -120,19 +194,25 @@
 			productRefGroup = 1100000B000000000000000B /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
-			packageReferences = (880000010000000000000001 /* XCRemoteSwiftPackageReference "ios-sdk" */,);
-			targets = (EE0000010000000000000001 /* RecordPlayer */, EE0000020000000000000002 /* RecordPlayerTests */);
+			packageReferences = (880000010000000000000001 /* XCRemoteSwiftPackageReference "ios-sdk" */, 890000010000000000000001 /* XCRemoteSwiftPackageReference "SkyLightWindow" */,);
+			targets = (EE0000010000000000000001 /* RecordPlayer */, EE0000020000000000000002 /* RecordPlayerTests */, EF0000030000000000000003 /* RecordPlayerMac */, EF0000040000000000000004 /* RecordPlayerMacTests */);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		440000010000000000000001 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (AA0000090000000000000009 /* Assets.xcassets in Resources */,); runOnlyForDeploymentPostprocessing = 0; };
 		440000020000000000000002 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		460000030000000000000003 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (
+			AB0000140000000000000014 /* Assets.xcassets in Resources */,
+		); runOnlyForDeploymentPostprocessing = 0; };
+		460000040000000000000004 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		330000010000000000000001 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (AA0000010000000000000001, AA0000020000000000000002, AA0000030000000000000003, AA0000040000000000000004, AA0000050000000000000005, AA0000070000000000000007, AA0000080000000000000008, AA00000C000000000000000C, AA00000D000000000000000D, AA00000E000000000000000E, AA0000100000000000000010, AA0000110000000000000011, AA0000120000000000000012); runOnlyForDeploymentPostprocessing = 0; };
 		330000020000000000000002 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (AA00000A000000000000000A /* PlayerViewModelTests.swift in Sources */,); runOnlyForDeploymentPostprocessing = 0; };
+		340000030000000000000003 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (AB0000010000000000000001 /* RecordPlayerMacApp.swift in Sources */, AB0000020000000000000002 /* MacAppModel.swift in Sources */, AB0000030000000000000003 /* MacArtwork.swift in Sources */, AB0000040000000000000004 /* TurntableViews.swift in Sources */, AB0000050000000000000005 /* MainWindowView.swift in Sources */, AB0000060000000000000006 /* MacSettingsView.swift in Sources */, AB0000070000000000000007 /* MacSpotifyAuth.swift in Sources */, AB0000080000000000000008 /* MacSpotifyWebAPI.swift in Sources */, AB0000090000000000000009 /* SpotifyDesktopController.swift in Sources */, AB00000A000000000000000A /* LyricsCore.swift in Sources */, AB00000B000000000000000B /* LyricsService.swift in Sources */, AB00000C000000000000000C /* LyricsPanelView.swift in Sources */, AB00000D000000000000000D /* LockScreenController.swift in Sources */, AB00000E000000000000000E /* LockScreenView.swift in Sources */, AB00000F000000000000000F /* Album.swift in Sources */,); runOnlyForDeploymentPostprocessing = 0; };
+		340000040000000000000004 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (AB0000100000000000000010 /* LyricsCore.swift in Sources */, AB0000110000000000000011 /* LyricsTests.swift in Sources */,); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -145,6 +225,10 @@
 		660000030000000000000003 /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {BUNDLE_LOADER = "$(TEST_HOST)"; CODE_SIGN_STYLE = Automatic; DEVELOPMENT_TEAM = A4L99PAU44; GENERATE_INFOPLIST_FILE = YES; IPHONEOS_DEPLOYMENT_TARGET = 17.0; PRODUCT_BUNDLE_IDENTIFIER = com.pandauprising.recordplayer.tests; PRODUCT_NAME = "$(TARGET_NAME)"; SDKROOT = iphoneos; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; SWIFT_VERSION = 6.0; TARGETED_DEVICE_FAMILY = 1; TEST_HOST = "$(BUILT_PRODUCTS_DIR)/RecordPlayer.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/RecordPlayer"; }; name = Debug; };
 		660000040000000000000004 /* Release */ = {isa = XCBuildConfiguration; buildSettings = {BUNDLE_LOADER = "$(TEST_HOST)"; CODE_SIGN_STYLE = Automatic; DEVELOPMENT_TEAM = A4L99PAU44; GENERATE_INFOPLIST_FILE = YES; IPHONEOS_DEPLOYMENT_TARGET = 17.0; PRODUCT_BUNDLE_IDENTIFIER = com.pandauprising.recordplayer.tests; PRODUCT_NAME = "$(TARGET_NAME)"; SDKROOT = iphoneos; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; SWIFT_VERSION = 6.0; TARGETED_DEVICE_FAMILY = 1; TEST_HOST = "$(BUILT_PRODUCTS_DIR)/RecordPlayer.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/RecordPlayer"; }; name = Release; };
 		660000050000000000000005 /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {ALWAYS_SEARCH_USER_PATHS = NO; CLANG_ANALYZER_NONNULL = YES; CLANG_ENABLE_MODULES = YES; CLANG_ENABLE_OBJC_ARC = YES; CLANG_WARN_BOOL_CONVERSION = YES; CLANG_WARN_COMMA = YES; CLANG_WARN_CONSTANT_CONVERSION = YES; CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES; CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR; CLANG_WARN_DOCUMENTATION_COMMENTS = YES; CLANG_WARN_EMPTY_BODY = YES; CLANG_WARN_ENUM_CONVERSION = YES; CLANG_WARN_INFINITE_RECURSION = YES; CLANG_WARN_INT_CONVERSION = YES; CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES; CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES; CLANG_WARN_OBJC_LITERAL_CONVERSION = YES; CLANG_WARN_RANGE_LOOP_ANALYSIS = YES; CLANG_WARN_STRICT_PROTOTYPES = YES; CLANG_WARN_SUSPICIOUS_MOVE = YES; CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE; CLANG_WARN_UNREACHABLE_CODE = YES; CLANG_WARN__DUPLICATE_METHOD_MATCH = YES; COPY_PHASE_STRIP = NO; DEBUG_INFORMATION_FORMAT = dwarf; ENABLE_STRICT_OBJC_MSGSEND = YES; ENABLE_TESTABILITY = YES; GCC_C_LANGUAGE_STANDARD = gnu17; GCC_NO_COMMON_BLOCKS = YES; GCC_OPTIMIZATION_LEVEL = 0; GCC_PREPROCESSOR_DEFINITIONS = ("DEBUG=1", "$(inherited)"); GCC_WARN_64_TO_32_BIT_CONVERSION = YES; GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR; GCC_WARN_UNDECLARED_SELECTOR = YES; GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE; GCC_WARN_UNUSED_FUNCTION = YES; GCC_WARN_UNUSED_VARIABLE = YES; MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE; MTL_FAST_MATH = YES; ONLY_ACTIVE_ARCH = YES; SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)"; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; }; name = Debug; };
+		670000070000000000000007 /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {CODE_SIGN_ENTITLEMENTS = RecordPlayerMac/Resources/RecordPlayerMac.entitlements; CODE_SIGN_IDENTITY = "-"; ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 1; ENABLE_HARDENED_RUNTIME = NO; ENABLE_PREVIEWS = YES; GENERATE_INFOPLIST_FILE = NO; INFOPLIST_FILE = RecordPlayerMac/Resources/Info.plist; LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks"; MACOSX_DEPLOYMENT_TARGET = 14.0; MARKETING_VERSION = 1.0; PRODUCT_BUNDLE_IDENTIFIER = com.pandauprising.recordplayer.mac; PRODUCT_NAME = "$(TARGET_NAME)"; SDKROOT = macosx; SWIFT_APPROACHABLE_CONCURRENCY = YES; SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor; SWIFT_EMIT_LOC_STRINGS = YES; SWIFT_VERSION = 6.0; }; name = Debug; };
+		670000080000000000000008 /* Release */ = {isa = XCBuildConfiguration; buildSettings = {CODE_SIGN_ENTITLEMENTS = RecordPlayerMac/Resources/RecordPlayerMac.entitlements; CODE_SIGN_IDENTITY = "-"; ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 1; ENABLE_HARDENED_RUNTIME = NO; ENABLE_PREVIEWS = YES; GENERATE_INFOPLIST_FILE = NO; INFOPLIST_FILE = RecordPlayerMac/Resources/Info.plist; LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks"; MACOSX_DEPLOYMENT_TARGET = 14.0; MARKETING_VERSION = 1.0; PRODUCT_BUNDLE_IDENTIFIER = com.pandauprising.recordplayer.mac; PRODUCT_NAME = "$(TARGET_NAME)"; SDKROOT = macosx; SWIFT_APPROACHABLE_CONCURRENCY = YES; SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor; SWIFT_EMIT_LOC_STRINGS = YES; SWIFT_VERSION = 6.0; }; name = Release; };
+		670000090000000000000009 /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {CODE_SIGN_IDENTITY = "-"; CODE_SIGN_STYLE = Automatic; GENERATE_INFOPLIST_FILE = YES; MACOSX_DEPLOYMENT_TARGET = 14.0; PRODUCT_BUNDLE_IDENTIFIER = com.pandauprising.recordplayer.mac.tests; PRODUCT_NAME = "$(TARGET_NAME)"; SDKROOT = macosx; SWIFT_APPROACHABLE_CONCURRENCY = YES; SWIFT_VERSION = 6.0; }; name = Debug; };
+		670000100000000000000010 /* Release */ = {isa = XCBuildConfiguration; buildSettings = {CODE_SIGN_IDENTITY = "-"; CODE_SIGN_STYLE = Automatic; GENERATE_INFOPLIST_FILE = YES; MACOSX_DEPLOYMENT_TARGET = 14.0; PRODUCT_BUNDLE_IDENTIFIER = com.pandauprising.recordplayer.mac.tests; PRODUCT_NAME = "$(TARGET_NAME)"; SDKROOT = macosx; SWIFT_APPROACHABLE_CONCURRENCY = YES; SWIFT_VERSION = 6.0; }; name = Release; };
 		660000060000000000000006 /* Release */ = {isa = XCBuildConfiguration; buildSettings = {ALWAYS_SEARCH_USER_PATHS = NO; CLANG_ANALYZER_NONNULL = YES; CLANG_ENABLE_MODULES = YES; CLANG_ENABLE_OBJC_ARC = YES; CLANG_WARN_BOOL_CONVERSION = YES; CLANG_WARN_COMMA = YES; CLANG_WARN_CONSTANT_CONVERSION = YES; CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES; CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR; CLANG_WARN_DOCUMENTATION_COMMENTS = YES; CLANG_WARN_EMPTY_BODY = YES; CLANG_WARN_ENUM_CONVERSION = YES; CLANG_WARN_INFINITE_RECURSION = YES; CLANG_WARN_INT_CONVERSION = YES; CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES; CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES; CLANG_WARN_OBJC_LITERAL_CONVERSION = YES; CLANG_WARN_RANGE_LOOP_ANALYSIS = YES; CLANG_WARN_STRICT_PROTOTYPES = YES; CLANG_WARN_SUSPICIOUS_MOVE = YES; CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE; CLANG_WARN_UNREACHABLE_CODE = YES; CLANG_WARN__DUPLICATE_METHOD_MATCH = YES; DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym"; ENABLE_NS_ASSERTIONS = NO; ENABLE_STRICT_OBJC_MSGSEND = YES; GCC_C_LANGUAGE_STANDARD = gnu17; GCC_NO_COMMON_BLOCKS = YES; GCC_WARN_64_TO_32_BIT_CONVERSION = YES; GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR; GCC_WARN_UNDECLARED_SELECTOR = YES; GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE; GCC_WARN_UNUSED_FUNCTION = YES; GCC_WARN_UNUSED_VARIABLE = YES; MTL_ENABLE_DEBUG_INFO = NO; MTL_FAST_MATH = YES; SWIFT_COMPILATION_MODE = wholemodule; }; name = Release; };
 /* End XCBuildConfiguration section */
 
@@ -152,6 +236,8 @@
 		220000010000000000000001 /* Build configuration list for PBXNativeTarget "RecordPlayer" */ = {isa = XCConfigurationList; buildConfigurations = (660000010000000000000001 /* Debug */, 660000020000000000000002 /* Release */); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
 		220000020000000000000002 /* Build configuration list for PBXNativeTarget "RecordPlayerTests" */ = {isa = XCConfigurationList; buildConfigurations = (660000030000000000000003 /* Debug */, 660000040000000000000004 /* Release */); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
 		220000030000000000000003 /* Build configuration list for PBXProject "RecordPlayer" */ = {isa = XCConfigurationList; buildConfigurations = (660000050000000000000005 /* Debug */, 660000060000000000000006 /* Release */); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		230000040000000000000004 /* Build configuration list for PBXNativeTarget "RecordPlayerMac" */ = {isa = XCConfigurationList; buildConfigurations = (670000070000000000000007 /* Debug */, 670000080000000000000008 /* Release */); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		230000050000000000000005 /* Build configuration list for PBXNativeTarget "RecordPlayerMacTests" */ = {isa = XCConfigurationList; buildConfigurations = (670000090000000000000009 /* Debug */, 670000100000000000000010 /* Release */); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
 /* End XCConfigurationList section */
 
 /* Begin XCRemoteSwiftPackageReference section */
@@ -163,10 +249,19 @@
 				version = 5.0.1;
 			};
 		};
+		890000010000000000000001 /* XCRemoteSwiftPackageReference "SkyLightWindow" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/Lakr233/SkyLightWindow";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 1.0.0;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
 		880000020000000000000002 /* SpotifyiOS */ = {isa = XCSwiftPackageProductDependency; package = 880000010000000000000001 /* XCRemoteSwiftPackageReference "ios-sdk" */; productName = SpotifyiOS;};
+		890000020000000000000002 /* SkyLightWindow */ = {isa = XCSwiftPackageProductDependency; package = 890000010000000000000001 /* XCRemoteSwiftPackageReference "SkyLightWindow" */; productName = SkyLightWindow;};
 /* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = DD0000010000000000000001 /* Project object */;

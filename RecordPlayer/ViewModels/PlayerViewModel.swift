@@ -8,11 +8,16 @@ final class PlayerViewModel {
     private var libraryService: any PersonalLibraryServicing
     private var currentPlaybackService: (any CurrentPlaybackServicing)?
     private var queueService: any PlaybackQueueServicing
+    static let defaultVinylStyle: VinylStyle = .translucent
+    static let defaultVinylColour: VinylColourChoice = .automatic
+    static let defaultPlinthFinish: PlinthFinish = .midnight
     private let cracklePlayer: any VinylEffectPlaying
     private let authorization: SpotifyAuthorizationService?
     private let defaults: UserDefaults
     private let isDemo: Bool
+    var savedSpotifyPlaylists: [SavedSpotifyPlaylist] = []
     private var snapshotTask: Task<Void, Never>?
+    private var disconnectTask: Task<Void, Never>?
     private var pendingPlayTask: Task<Void, Never>?
     private var queuePlayTask: Task<Void, Never>?
     private var progressTask: Task<Void, Never>?
@@ -67,6 +72,12 @@ final class PlayerViewModel {
     var vinylColourChoice: VinylColourChoice {
         didSet { defaults.set(vinylColourChoice.rawValue, forKey: Keys.vinylColourChoice) }
     }
+    var plinthFinish: PlinthFinish {
+        didSet { defaults.set(plinthFinish.rawValue, forKey: Keys.plinthFinish) }
+    }
+    var showsNextUp: Bool {
+        didSet { defaults.set(showsNextUp, forKey: Keys.showsNextUp) }
+    }
     private(set) var pinnedItemIDs: [String] {
         didSet { persist(pinnedItemIDs, key: Keys.pinnedItemIDs) }
     }
@@ -74,6 +85,9 @@ final class PlayerViewModel {
     var isPlaying: Bool { phase == .playing }
     var isArmOnRecord: Bool { phase == .playing || phase == .pendingCrackle }
     var progress: Double { currentTrack.duration > 0 ? min(max(elapsedTime / currentTrack.duration, 0), 1) : 0 }
+    var tonearmProgress: Double {
+        selectedLibraryItem != nil && !selectedContextHasStarted ? 0 : progress
+    }
     var isConfigured: Bool { isDemo || !clientID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     var modeLabel: String {
         connectionTransport.rawValue
@@ -94,6 +108,64 @@ final class PlayerViewModel {
     var quickPicks: [LibraryItem] {
         let lookup = Dictionary(uniqueKeysWithValues: allLibraryItems.map { ($0.id, $0) })
         return pinnedItemIDs.compactMap { lookup[$0] }.filter { $0.kind != .likedSongs }
+    }
+    var upcomingTrack: QueueTrack? {
+        if isDemo {
+            let tracks = DemoCatalog.tracks
+            guard let index = tracks.firstIndex(where: { $0.id == currentTrack.id }) else { return nil }
+            let next = tracks[(index + 1) % tracks.count]
+            return QueueTrack(id: next.id, title: next.title, artist: next.artist, album: next.album, artworkURL: next.artworkURL, spotifyURI: next.id, duration: next.duration)
+        }
+        return queueTracks.first { $0.spotifyURI != currentTrack.id }
+    }
+    /// The next song to show during the final 10 seconds of the current song.
+    var nextUpPreview: QueueTrack? {
+        guard showsNextUp, isPlaying, repeatMode != .track else { return nil }
+        let remaining = currentTrack.duration - elapsedTime
+        guard remaining >= 0, remaining <= 10 else { return nil }
+        return upcomingTrack
+    }
+
+    /// Saved playlists owned by Spotify that Spotify returns through its Web API.
+    var madeForYouPlaylists: [LibraryItem] {
+        playlists
+            .filter { $0.ownerID.lowercased() == "spotify" || $0.ownerName.lowercased() == "spotify" }
+            .map(LibraryItem.init(playlist:))
+    }
+
+    /// The Made for You shelf: link-saved Spotify playlists first, then any Spotify playlists from the API.
+    var madeForYouShelfItems: [LibraryItem] {
+        savedSpotifyPlaylists.map(\.libraryItem) + madeForYouPlaylists
+    }
+
+    func isSavedSpotifyPlaylist(_ item: LibraryItem) -> Bool {
+        item.id.hasPrefix("saved:")
+    }
+
+    /// Adds or renames a Spotify playlist from a copied link. Works for Spotify-owned playlists the API hides.
+    @discardableResult
+    func addSavedSpotifyPlaylist(link: String, name: String) -> Bool {
+        guard let id = SpotifyPlaylistLink.playlistID(from: link) else { return false }
+        let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let title = trimmedName.isEmpty ? "Spotify Playlist" : trimmedName
+        if let index = savedSpotifyPlaylists.firstIndex(where: { $0.id == id }) {
+            savedSpotifyPlaylists[index].title = title
+        } else {
+            savedSpotifyPlaylists.append(SavedSpotifyPlaylist(id: id, title: title, spotifyURI: "spotify:playlist:\(id)"))
+        }
+        persist(savedSpotifyPlaylists, key: Keys.savedSpotifyPlaylists)
+        return true
+    }
+
+    func removeSavedSpotifyPlaylist(_ item: LibraryItem) {
+        savedSpotifyPlaylists.removeAll { $0.libraryItem.id == item.id }
+        persist(savedSpotifyPlaylists, key: Keys.savedSpotifyPlaylists)
+    }
+
+    /// Library items that are not in Quick Picks or the Made for You shelf.
+    var remainderLibraryItems: [LibraryItem] {
+        let shelfIDs = Set(madeForYouPlaylists.map(\.id))
+        return visibleLibraryItems.filter { !isPinned($0) && !shelfIDs.contains($0.id) }
     }
     var diagnosticsText: String {
         let sync = lastSuccessfulSync?.formatted(date: .abbreviated, time: .standard) ?? "Not yet"
@@ -127,19 +199,27 @@ final class PlayerViewModel {
         shuffleEnabled = defaults.object(forKey: Keys.shuffle) as? Bool ?? false
         crackleEnabled = defaults.object(forKey: Keys.crackle) as? Bool ?? true
         preventScreenSleep = defaults.object(forKey: Keys.preventScreenSleep) as? Bool ?? false
-        vinylStyle = VinylStyle(rawValue: defaults.string(forKey: Keys.vinylStyle) ?? "") ?? .translucent
-        vinylColourChoice = VinylColourChoice(rawValue: defaults.string(forKey: Keys.vinylColourChoice) ?? "") ?? .automatic
+        vinylStyle = VinylStyle(rawValue: defaults.string(forKey: Keys.vinylStyle) ?? "") ?? Self.defaultVinylStyle
+        vinylColourChoice = VinylColourChoice(rawValue: defaults.string(forKey: Keys.vinylColourChoice) ?? "") ?? Self.defaultVinylColour
+        plinthFinish = PlinthFinish(rawValue: defaults.string(forKey: Keys.plinthFinish) ?? "") ?? Self.defaultPlinthFinish
+        showsNextUp = defaults.object(forKey: Keys.showsNextUp) as? Bool ?? true
         librarySection = LibrarySection(rawValue: defaults.string(forKey: Keys.librarySection) ?? "") ?? .playlists
         pinnedItemIDs = Self.restore([String].self, from: defaults, key: Keys.pinnedItemIDs) ?? []
+        savedSpotifyPlaylists = Self.restore([SavedSpotifyPlaylist].self, from: defaults, key: Keys.savedSpotifyPlaylists) ?? []
         connectionState = isDemo ? .demo : .needsAuthorization
         connectionTransport = isDemo ? .demo : .offline
+        if !isDemo, let cached = Self.restore(CachedLibrary.self, from: defaults, key: Keys.cachedLibrary) {
+            playlists = cached.playlists.map(\.playlist)
+            albums = cached.albums.map(\.album)
+            likedSongs = cached.likedSongs
+        }
     }
 
     func load() async {
         listenForSnapshots()
         if isDemo {
             await reloadLibrary()
-            try? await playbackController.connect(accessToken: "demo", wakeURI: nil)
+            try? await playbackController.connect(accessToken: "demo")
         } else if isConfigured, authorization?.hasStoredAuthorization == true {
             await restoreSpotifySession()
         } else if authorization?.requiresScopeUpgrade == true {
@@ -168,9 +248,12 @@ final class PlayerViewModel {
     func disconnectSpotify() {
         externalSyncTask?.cancel()
         webPlaybackTask?.cancel()
+        disconnectTask?.cancel()
+        disconnectTask = nil
         progressTask?.cancel()
         progressTask = nil
         cancelPendingPlay()
+        defaults.removeObject(forKey: Keys.cachedLibrary)
         playbackController.disconnect()
         authorization?.clear()
         playlists = []
@@ -205,11 +288,14 @@ final class PlayerViewModel {
             let now = Date()
             lastSuccessfulSync = now
             lastLibraryRefresh = now
+            if !isDemo {
+                persist(CachedLibrary(playlists: playlists, albums: albums, likedSongs: likedSongs), key: Keys.cachedLibrary)
+            }
         }
         if !failures.isEmpty {
             errorMessage = failures.joined(separator: "\n")
-            if failures.count == 3 && !isDemo { connectionState = .failed("Library refresh failed") }
         }
+        if tracksRefresh { refreshWebPlaybackIfNeeded() }
     }
 
     private func loadPlaylists() async throws -> [SpotifyPlaylist] { try await libraryService.playlists() }
@@ -223,11 +309,17 @@ final class PlayerViewModel {
     func select(_ item: LibraryItem) {
         Task {
             cancelPendingPlay()
-            if isPlaying { try? await playbackController.pause() }
+            let wasPlaying = isPlaying
             selectedLibraryItem = item
             selectedContextHasStarted = false
             phase = .ready
             selectedTab = .turntable
+            if wasPlaying {
+                try? await sendCommand(
+                    appRemote: { controller in try await controller.pause() },
+                    web: { service in try await service.pause() }
+                )
+            }
         }
     }
 
@@ -261,9 +353,35 @@ final class PlayerViewModel {
             guard !Task.isCancelled else { return }
             do {
                 let context = selectedContextHasStarted ? nil : selectedLibraryItem?.spotifyURI
-                try await ensurePlaybackConnection(wakeURI: context ?? playbackWakeURI)
-                try await playbackController.setShuffle(shuffleEnabled)
-                try await playbackController.play(contextURI: context)
+                let shuffle = shuffleEnabled
+                do {
+                    try await sendCommand(
+                        appRemote: { controller in
+                            if let context {
+                                try await controller.setShuffle(shuffle)
+                                try await controller.play(contextURI: context)
+                            } else {
+                                try await controller.play(contextURI: nil)
+                            }
+                        },
+                        web: { service in
+                            if let context {
+                                try await service.play(contextURI: context)
+                                if shuffle { try await service.setShuffle(true) }
+                            } else {
+                                // Resume keeps the current Spotify session, such as Spotify DJ.
+                                try await service.resume()
+                            }
+                        }
+                    )
+                } catch PlayerError.noActiveDevice {
+                    // Spotify is not running, so the Web API has no device to start on.
+                    // Open Spotify with the chosen playlist or album instead. Pause and
+                    // resume never take this path, so they cannot change the context.
+                    guard let context else { throw PlayerError.noActiveDevice }
+                    try await playbackController.openAndPlay(uri: context)
+                    startWebPlaybackFallback()
+                }
                 selectedContextHasStarted = true
                 phase = .playing
             } catch {
@@ -281,8 +399,10 @@ final class PlayerViewModel {
         guard !wasPending else { return }
         Task {
             do {
-                try await ensurePlaybackConnection(wakeURI: playbackWakeURI)
-                try await playbackController.pause()
+                try await sendCommand(
+                    appRemote: { controller in try await controller.pause() },
+                    web: { service in try await service.pause() }
+                )
             }
             catch { errorMessage = error.localizedDescription }
         }
@@ -291,8 +411,10 @@ final class PlayerViewModel {
     func next() {
         Task {
             do {
-                try await ensurePlaybackConnection(wakeURI: playbackWakeURI)
-                try await playbackController.skipForward()
+                try await sendCommand(
+                    appRemote: { controller in try await controller.skipForward() },
+                    web: { service in try await service.skipForward() }
+                )
             } catch { errorMessage = error.localizedDescription }
         }
     }
@@ -300,8 +422,10 @@ final class PlayerViewModel {
     func previous() {
         Task {
             do {
-                try await ensurePlaybackConnection(wakeURI: playbackWakeURI)
-                try await playbackController.skipBackward()
+                try await sendCommand(
+                    appRemote: { controller in try await controller.skipBackward() },
+                    web: { service in try await service.skipBackward() }
+                )
             } catch { errorMessage = error.localizedDescription }
         }
     }
@@ -309,8 +433,10 @@ final class PlayerViewModel {
     func seek(to progress: Double) {
         Task {
             do {
-                try await ensurePlaybackConnection(wakeURI: playbackWakeURI)
-                try await playbackController.seek(to: progress)
+                try await sendCommand(
+                    appRemote: { controller in try await controller.seek(to: progress) },
+                    web: { service in try await service.seek(to: progress) }
+                )
             } catch { errorMessage = error.localizedDescription }
         }
     }
@@ -319,8 +445,10 @@ final class PlayerViewModel {
         let nextMode = repeatMode.next
         Task {
             do {
-                try await ensurePlaybackConnection(wakeURI: playbackWakeURI)
-                try await playbackController.setRepeat(nextMode)
+                try await sendCommand(
+                    appRemote: { controller in try await controller.setRepeat(nextMode) },
+                    web: { service in try await service.setRepeat(nextMode) }
+                )
                 repeatMode = nextMode
             } catch { errorMessage = error.localizedDescription }
         }
@@ -342,8 +470,15 @@ final class PlayerViewModel {
             do {
                 if !wasPlaying, crackleEnabled { await cracklePlayer.play() }
                 guard !Task.isCancelled else { return }
-                try await ensurePlaybackConnection(wakeURI: track.spotifyURI)
-                try await playbackController.playTrack(uri: track.spotifyURI)
+                do {
+                    try await sendCommand(
+                        appRemote: { controller in try await controller.playTrack(uri: track.spotifyURI) },
+                        web: { service in try await service.playTrack(uri: track.spotifyURI) }
+                    )
+                } catch PlayerError.noActiveDevice {
+                    try await playbackController.openAndPlay(uri: track.spotifyURI)
+                    startWebPlaybackFallback()
+                }
                 selectedLibraryItem = nil
                 selectedContextHasStarted = false
                 phase = .playing
@@ -407,7 +542,7 @@ final class PlayerViewModel {
         connectionState = .connecting
         await reloadLibrary()
         do {
-            try await livePlayback.connect(accessToken: accessToken, wakeURI: nil)
+            try await livePlayback.connect(accessToken: accessToken)
             connectionState = .connected
             connectionTransport = .appRemote
         } catch {
@@ -432,6 +567,24 @@ final class PlayerViewModel {
                 apply(snapshot)
             }
         }
+        disconnectTask?.cancel()
+        let disconnects = playbackController.disconnects
+        disconnectTask = Task { [weak self] in
+            for await _ in disconnects {
+                guard let self, !Task.isCancelled else { return }
+                handlePlaybackDisconnect()
+            }
+        }
+    }
+
+    private func handlePlaybackDisconnect() {
+        guard !isDemo else { return }
+        externalSyncTask?.cancel()
+        webPlaybackTask?.cancel()
+        isUsingWebPlaybackFallback = false
+        connectionState = .disconnected
+        connectionTransport = .reconnecting
+        scheduleExternalSpotifySync()
     }
 
     private func apply(_ snapshot: PlaybackSnapshot) {
@@ -459,27 +612,74 @@ final class PlayerViewModel {
     private func applyShuffle() async {
         guard isPlaying else { return }
         do {
-            try await ensurePlaybackConnection(wakeURI: playbackWakeURI)
-            try await playbackController.setShuffle(shuffleEnabled)
+            let shuffle = shuffleEnabled
+            try await sendCommand(
+                appRemote: { controller in try await controller.setShuffle(shuffle) },
+                web: { service in try await service.setShuffle(shuffle) }
+            )
         }
         catch { if connectionState == .connected { errorMessage = error.localizedDescription } }
     }
 
-    private func ensurePlaybackConnection(wakeURI: String? = nil) async throws {
-        guard !isDemo else { return }
-        guard let authorization else { throw PlayerError.authorizationRequired }
-        let token = try await authorization.validAccessToken(clientID: clientID)
-        connectionState = .connecting
-        connectionTransport = .reconnecting
+    /// Runs a playback command through App Remote when Spotify is reachable that way, or
+    /// through the Web API when it is not. App Remote is only reconnected quietly here:
+    /// nothing in this path opens Spotify or starts a different context.
+    private func sendCommand(
+        appRemote: @escaping (any PlaybackControlling) async throws -> Void,
+        web: @escaping (any WebPlaybackControlling) async throws -> Void
+    ) async throws {
+        if isDemo {
+            try await appRemote(playbackController)
+            return
+        }
+        if await connectAppRemote() {
+            do {
+                try await appRemote(playbackController)
+                return
+            } catch {
+                // App Remote can drop while Spotify is in the background. Try the Web API.
+            }
+        }
+        try await sendWebCommand(web)
+    }
+
+    /// Tries to connect App Remote without opening Spotify or changing what it plays.
+    private func connectAppRemote() async -> Bool {
+        guard let authorization else { return false }
         do {
-            try await playbackController.connect(accessToken: token, wakeURI: wakeURI)
+            let token = try await authorization.validAccessToken(clientID: clientID)
+            connectionState = .connecting
+            connectionTransport = .reconnecting
+            try await playbackController.connect(accessToken: token)
             connectionState = .connected
             connectionTransport = .appRemote
+            isUsingWebPlaybackFallback = false
+            webPlaybackTask?.cancel()
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    /// Sends a command through the Spotify Web API. This controls the device and session
+    /// Spotify already has, so a resume keeps the current context (such as Spotify DJ).
+    private func sendWebCommand(_ command: @escaping (any WebPlaybackControlling) async throws -> Void) async throws {
+        guard let webService = currentPlaybackService as? any WebPlaybackControlling else {
+            connectionState = .failed(PlayerError.notConnected.localizedDescription)
+            connectionTransport = .offline
+            throw PlayerError.notConnected
+        }
+        do {
+            try await command(webService)
         } catch {
             connectionState = .failed(error.localizedDescription)
             connectionTransport = .offline
             throw error
         }
+        isUsingWebPlaybackFallback = true
+        connectionState = .connected
+        connectionTransport = .webSync
+        startWebPlaybackFallback()
     }
 
     private func scheduleExternalSpotifySync() {
@@ -503,7 +703,7 @@ final class PlayerViewModel {
         guard let authorization else { return false }
         do {
             let token = try await authorization.validAccessToken(clientID: clientID)
-            try await playbackController.connect(accessToken: token, wakeURI: nil)
+            try await playbackController.connect(accessToken: token)
             connectionState = .connected
             connectionTransport = .appRemote
             webPlaybackTask?.cancel()
@@ -516,19 +716,34 @@ final class PlayerViewModel {
         }
     }
 
+    private static let webPlaybackPlayingPollSeconds = 8.0
+    private static let webPlaybackPausedPollSeconds = 20.0
+    private static let maximumWebPlaybackRetrySeconds = 60.0
+
     private func startWebPlaybackFallback() {
         guard let currentPlaybackService else { return }
         webPlaybackTask?.cancel()
         webPlaybackTask = Task { [weak self] in
             guard let self else { return }
-            var pollSeconds: Double = 3
+            var delay: Double = 0
             while !Task.isCancelled {
+                if delay > 0 {
+                    try? await Task.sleep(for: .seconds(delay))
+                    guard !Task.isCancelled else { return }
+                }
                 do {
-                    if let snapshot = try await currentPlaybackService.currentPlayback() {
-                        isUsingWebPlaybackFallback = true
-                        connectionTransport = .webSync
+                    let snapshot = try await currentPlaybackService.currentPlayback()
+                    guard !Task.isCancelled else { return }
+                    isUsingWebPlaybackFallback = true
+                    connectionTransport = .webSync
+                    connectionState = .connected
+                    if let snapshot {
                         apply(snapshot)
-                        pollSeconds = snapshot.isPlaying ? 3 : 10
+                        // Poll quickly while music plays and slowly while paused, so a
+                        // resume from the Spotify app or Lock Screen still reaches here.
+                        delay = snapshot.isPlaying ? Self.webPlaybackPlayingPollSeconds : Self.webPlaybackPausedPollSeconds
+                    } else {
+                        delay = Self.webPlaybackPausedPollSeconds
                     }
                 } catch PlayerError.authorizationRequired {
                     isUsingWebPlaybackFallback = false
@@ -537,16 +752,19 @@ final class PlayerViewModel {
                     return
                 } catch {
                     // Keep fallback failures quiet; slow down to avoid rate limits.
-                    pollSeconds = min(pollSeconds * 2, 30)
+                    delay = min(
+                        max(delay * 2, Self.webPlaybackPlayingPollSeconds),
+                        Self.maximumWebPlaybackRetrySeconds
+                    )
                 }
-                try? await Task.sleep(for: .seconds(pollSeconds))
             }
         }
     }
 
-    private var playbackWakeURI: String? {
-        if let contextURI = selectedLibraryItem?.spotifyURI { return contextURI }
-        return hasRemotePlaybackContext ? currentTrack.id : nil
+    /// A manual library refresh checks the current state and restarts web sync if needed.
+    private func refreshWebPlaybackIfNeeded() {
+        guard !isDemo, currentPlaybackService != nil, connectionTransport == .webSync else { return }
+        startWebPlaybackFallback()
     }
 
     private func cancelPendingPlay() {
@@ -591,7 +809,11 @@ final class PlayerViewModel {
         static let preventScreenSleep = "preventScreenSleep"
         static let vinylStyle = "vinylStyle"
         static let vinylColourChoice = "vinylColourChoice"
+        static let plinthFinish = "plinthFinish"
+        static let showsNextUp = "showsNextUp"
         static let librarySection = "librarySection"
         static let pinnedItemIDs = "pinnedLibraryItemIDs"
+        static let cachedLibrary = "cachedLibrary"
+        static let savedSpotifyPlaylists = "savedSpotifyPlaylists"
     }
 }

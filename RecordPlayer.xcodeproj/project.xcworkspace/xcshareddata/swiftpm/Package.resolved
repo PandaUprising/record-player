@@ -1,5 +1,5 @@
 {
-  "originHash" : "1c78ec4c864394dd305bb035534c9f8aa226121d92b714af20bc936977fff195",
+  "originHash" : "034e69e850c87c9c7755639603c023e8a4926ab575f8db6b3eb494cbfc09a773",
   "pins" : [
     {
       "identity" : "ios-sdk",
@@ -8,6 +8,15 @@
       "state" : {
         "revision" : "0b3e54771738ad5e64f22c8e5e19ca76d6becc6c",
         "version" : "5.0.1"
+      }
+    },
+    {
+      "identity" : "skylightwindow",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/Lakr233/SkyLightWindow",
+      "state" : {
+        "revision" : "b7bd99f62a0673a99bed4bfd31098ca1dcdd10eb",
+        "version" : "1.0.0"
       }
     }
   ],
