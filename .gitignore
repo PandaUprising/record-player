@@ -19,5 +19,15 @@ build/
 .build/
 .swiftpm/
 
+# Release packages
+dist/
+
+# Launch film build outputs (rebuild with LaunchVideo/covers.py and score.py)
+LaunchVideo/assets/
+LaunchVideo/audio/
+LaunchVideo/out/
+**/__pycache__/
+
 # Freebuff local files
 .freebuff/
+*.profraw
