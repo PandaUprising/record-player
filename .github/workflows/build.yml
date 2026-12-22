@@ -1,0 +1,107 @@
+name: build
+
+# Builds and releases are manual: nothing runs on a plain commit.
+# Trigger from the Actions tab (or `gh workflow run build.yml`), or by
+# pushing a version tag such as v1.1.0.
+on:
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: "Create/update a GitHub release with the iPhone IPA and Mac DMG"
+        type: boolean
+        default: true
+      release_type:
+        description: "patch = bug fixes (x.x.1), minor = small features/UI (x.1.x), major = large features (1.x.x), auto = VERSION if higher"
+        type: choice
+        default: patch
+        options:
+          - patch
+          - minor
+          - major
+          - auto
+  push:
+    tags:
+      - "v*"
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-latest
+    permissions:
+      contents: write   # needed to create the release tag and assets
+    steps:
+      - uses: actions/checkout@v7
+
+      # Set the build version before compiling so the iPhone IPA, the Mac app
+      # and the release tag all match. Tag pushes use the pushed tag as the version.
+      - name: Plan the release version
+        if: github.event_name == 'push' || github.event.inputs.publish_release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            python3 scripts/make_release.py --plan-only --tag "${{ github.ref_name }}" --repo "${{ github.repository }}"
+          else
+            python3 scripts/make_release.py --plan-only --bump "${{ github.event.inputs.release_type || 'patch' }}" --repo "${{ github.repository }}"
+          fi
+
+      # Print the Xcode, Swift and SDK versions so failures are easy to read.
+      - name: Show toolchain versions
+        run: |
+          xcodebuild -version
+          swift --version
+          xcrun --sdk iphoneos --show-sdk-version
+          xcrun --sdk macosx --show-sdk-version
+
+      - name: Run the Mac tests
+        run: |
+          xcodebuild test \
+            -project RecordPlayer.xcodeproj \
+            -scheme RecordPlayerMac \
+            -destination 'platform=macOS' \
+            -derivedDataPath build/tests-mac
+
+      - name: Run the iPhone tests
+        run: |
+          UDID="$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/ {print $2; exit}')"
+          if [ -z "$UDID" ]; then
+            echo "error: no iPhone Simulator is available" >&2
+            exit 1
+          fi
+          xcodebuild test \
+            -project RecordPlayer.xcodeproj \
+            -scheme RecordPlayer \
+            -destination "platform=iOS Simulator,id=$UDID" \
+            -derivedDataPath build/tests-ios \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Build the unsigned iPhone IPA
+        run: ./scripts/build_ios.sh
+
+      - name: Build the Mac app and DMG
+        run: ./scripts/build_mac.sh
+
+      - name: Upload the iPhone IPA as a build artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: record-player-ipa
+          path: dist/RecordPlayer-*-unsigned.ipa
+
+      - name: Upload the Mac DMG as a build artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: record-player-mac-dmg
+          path: dist/RecordPlayer-Mac-*.dmg
+
+      - name: Publish a release with an auto changelog
+        if: github.event_name == 'push' || github.event.inputs.publish_release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/make_release.py \
+            --tag "${RELEASE_TAG:-}" \
+            --repo "${{ github.repository }}" \
+            --sha "${{ github.sha }}"

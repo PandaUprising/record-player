@@ -205,7 +205,7 @@ final class SpotifyAuthorizationService: NSObject, ASWebAuthenticationPresentati
 }
 
 @MainActor
-final class SpotifyCurrentPlaybackService: CurrentPlaybackServicing {
+final class SpotifyCurrentPlaybackService: CurrentPlaybackServicing, WebPlaybackControlling {
     private struct Response: Decodable {
         let isPlaying: Bool
         let progressMs: Int?
@@ -231,7 +231,13 @@ final class SpotifyCurrentPlaybackService: CurrentPlaybackServicing {
     private let authorization: SpotifyAuthorizationService
     private let clientID: String
     private let session: URLSession
-    private var artworkCache: [URL: Data] = [:]
+    private struct CachedArtwork {
+        let data: Data
+        let colours: [ArtworkColour]
+    }
+
+    private var artworkCache: [URL: CachedArtwork] = [:]
+    private var currentDurationMilliseconds = 0
 
     init(authorization: SpotifyAuthorizationService, clientID: String, session: URLSession = .shared) {
         self.authorization = authorization
@@ -261,11 +267,11 @@ final class SpotifyCurrentPlaybackService: CurrentPlaybackServicing {
                 decoder.keyDecodingStrategy = .convertFromSnakeCase
                 let playback = try decoder.decode(Response.self, from: data)
                 guard let item = playback.item else { return nil }
+                currentDurationMilliseconds = item.durationMs
                 let artworkURL = item.album.images.first?.url
-                let artworkData = try await artwork(for: artworkURL)
-                let artworkColours = artworkData
-                    .flatMap(UIImage.init(data:))
-                    .map { ArtworkColourAnalyzer.colours(from: $0) } ?? []
+                let artwork = try await artwork(for: artworkURL)
+                let artworkData = artwork?.data
+                let artworkColours = artwork?.colours ?? []
                 let paletteIndex = item.uri.unicodeScalars.reduce(0) { ($0 + Int($1.value)) % ArtworkPalette.allCases.count }
                 return PlaybackSnapshot(
                     track: PlayerTrack(
@@ -301,14 +307,97 @@ final class SpotifyCurrentPlaybackService: CurrentPlaybackServicing {
         }
     }
 
-    private func artwork(for url: URL?) async throws -> Data? {
+    // MARK: Web playback control
+
+    func resume() async throws {
+        try await control(method: "PUT", path: "/v1/me/player/play")
+    }
+
+    func pause() async throws {
+        try await control(method: "PUT", path: "/v1/me/player/pause")
+    }
+
+    func skipForward() async throws {
+        try await control(method: "POST", path: "/v1/me/player/next")
+    }
+
+    func skipBackward() async throws {
+        try await control(method: "POST", path: "/v1/me/player/previous")
+    }
+
+    func seek(to progress: Double) async throws {
+        let position = Int(Double(currentDurationMilliseconds) * min(max(progress, 0), 1))
+        try await control(method: "PUT", path: "/v1/me/player/seek?position_ms=\(position)")
+    }
+
+    func setShuffle(_ enabled: Bool) async throws {
+        try await control(method: "PUT", path: "/v1/me/player/shuffle?state=\(enabled)")
+    }
+
+    func setRepeat(_ mode: RepeatMode) async throws {
+        let state: String = switch mode {
+        case .off: "off"
+        case .context: "context"
+        case .track: "track"
+        }
+        try await control(method: "PUT", path: "/v1/me/player/repeat?state=\(state)")
+    }
+
+    func play(contextURI: String) async throws {
+        try await control(method: "PUT", path: "/v1/me/player/play", body: ["context_uri": contextURI])
+    }
+
+    func playTrack(uri: String) async throws {
+        try await control(method: "PUT", path: "/v1/me/player/play", body: ["uris": [uri]])
+    }
+
+    /// Sends a Spotify player command. A resume with no body keeps the current context,
+    /// so a paused session such as Spotify DJ continues where it stopped.
+    private func control(method: String, path: String, body: [String: Any]? = nil) async throws {
+        var retriedAuthorization = false
+        while true {
+            let token = try await authorization.validAccessToken(clientID: clientID)
+            var request = URLRequest(url: URL(string: "https://api.spotify.com\(path)")!)
+            request.httpMethod = method
+            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+            if let body {
+                request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+                request.httpBody = try JSONSerialization.data(withJSONObject: body)
+            }
+            let data: Data
+            let response: URLResponse
+            do { (data, response) = try await session.data(for: request) }
+            catch let error as URLError where error.code == .notConnectedToInternet || error.code == .networkConnectionLost {
+                throw PlayerError.offline
+            }
+            guard let http = response as? HTTPURLResponse else { throw PlayerError.invalidResponse }
+            switch http.statusCode {
+            case 200..<300:
+                return
+            case 401 where !retriedAuthorization:
+                retriedAuthorization = true
+                authorization.invalidateAccessToken()
+            case 401: throw PlayerError.authorizationRequired
+            case 403: throw PlayerError.forbidden
+            case 404: throw PlayerError.noActiveDevice
+            case 429: throw PlayerError.rateLimited
+            default: throw PlayerError.invalidResponse
+            }
+        }
+    }
+
+    private func artwork(for url: URL?) async throws -> CachedArtwork? {
         guard let url else { return nil }
         if let cached = artworkCache[url] { return cached }
         let (data, response) = try await session.data(from: url)
         guard let http = response as? HTTPURLResponse, 200..<300 ~= http.statusCode else { return nil }
-        if artworkCache.count >= 16 { artworkCache.remove(at: artworkCache.startIndex) }
-        artworkCache[url] = data
-        return data
+        let colours = UIImage(data: data).map { ArtworkColourAnalyzer.colours(from: $0) } ?? []
+        let cached = CachedArtwork(data: data, colours: colours)
+        if artworkCache.count >= 16, let existingKey = artworkCache.keys.first {
+            artworkCache.removeValue(forKey: existingKey)
+        }
+        artworkCache[url] = cached
+        return cached
     }
 }
 
@@ -523,9 +612,10 @@ final class SpotifyPlaybackController: NSObject, PlaybackControlling, SPTAppRemo
     private var continuation: AsyncStream<PlaybackSnapshot>.Continuation?
     private var connectionContinuations: [CheckedContinuation<Void, Error>] = []
     private var currentDurationMilliseconds = 0
-    private var connectionStage: ConnectionStage?
-    private var pendingWakeURI: String?
     private var stateRefreshTask: Task<Void, Never>?
+    private var connectionTimeoutTask: Task<Void, Never>?
+    private var disconnectContinuation: AsyncStream<Void>.Continuation?
+    private var isIntentionalDisconnect = false
     private let artworkCache = TrackArtworkCache()
 
     private final class CommandCompletion {
@@ -553,13 +643,8 @@ final class SpotifyPlaybackController: NSObject, PlaybackControlling, SPTAppRemo
         }
     }
 
-    private enum ConnectionStage {
-        case direct
-        case awaitingSpotifyCallback
-        case callback
-    }
-
     lazy var snapshots: AsyncStream<PlaybackSnapshot> = AsyncStream { self.continuation = $0 }
+    lazy var disconnects: AsyncStream<Void> = AsyncStream { self.disconnectContinuation = $0 }
 
     init(clientID: String) {
         let configuration = SPTConfiguration(clientID: clientID, redirectURL: SpotifyAuthorizationService.redirectURI)
@@ -569,19 +654,27 @@ final class SpotifyPlaybackController: NSObject, PlaybackControlling, SPTAppRemo
         appRemote.delegate = self
     }
 
-    func connect(accessToken: String, wakeURI: String? = nil) async throws {
+    /// Connects App Remote without opening Spotify or changing what it plays.
+    func connect(accessToken: String) async throws {
         if appRemote.isConnected {
             schedulePlayerStateRefresh()
             return
         }
+        isIntentionalDisconnect = false
         guard UIApplication.shared.canOpenURL(URL(string: "spotify:")!) else { throw PlayerError.spotifyNotInstalled }
         try await withCheckedThrowingContinuation { continuation in
             connectionContinuations.append(continuation)
             guard connectionContinuations.count == 1 else { return }
             appRemote.connectionParameters.accessToken = accessToken
-            pendingWakeURI = wakeURI?.trimmingCharacters(in: .whitespacesAndNewlines)
-            connectionStage = .direct
             appRemote.connect()
+            // Spotify may not call back when it is not running. Stop waiting after a few
+            // seconds so controls never hang, and let the caller use the Web API instead.
+            connectionTimeoutTask?.cancel()
+            connectionTimeoutTask = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(6))
+                guard !Task.isCancelled else { return }
+                self?.finishConnection(throwing: PlayerError.notConnected)
+            }
         }
     }
 
@@ -589,7 +682,6 @@ final class SpotifyPlaybackController: NSObject, PlaybackControlling, SPTAppRemo
         guard let parameters = appRemote.authorizationParameters(from: url) else { return false }
         if let accessToken = parameters[SPTAppRemoteAccessTokenKey] {
             appRemote.connectionParameters.accessToken = accessToken
-            connectionStage = .callback
             appRemote.connect()
         } else {
             let message = parameters[SPTAppRemoteErrorDescriptionKey] ?? "Spotify authorization did not complete."
@@ -600,6 +692,7 @@ final class SpotifyPlaybackController: NSObject, PlaybackControlling, SPTAppRemo
 
     func disconnect() {
         stateRefreshTask?.cancel()
+        isIntentionalDisconnect = true
         appRemote.disconnect()
     }
 
@@ -618,7 +711,22 @@ final class SpotifyPlaybackController: NSObject, PlaybackControlling, SPTAppRemo
     func setRepeat(_ mode: RepeatMode) async throws { try await perform(.repeatMode(mode)) }
     func playTrack(uri: String) async throws { try await perform(.play(uri)) }
 
+    /// Opens Spotify and starts the chosen playlist, album or track. Used only when the
+    /// Web API has no active device. Pause, resume and other controls never use this, so
+    /// they cannot replace the session Spotify already has (such as Spotify DJ).
+    func openAndPlay(uri: String) async throws {
+        guard UIApplication.shared.canOpenURL(URL(string: "spotify:")!) else { throw PlayerError.spotifyNotInstalled }
+        let opened = await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
+            appRemote.authorizeAndPlayURI(uri, asRadio: false, additionalScopes: nil) { opened in
+                continuation.resume(returning: opened)
+            }
+        }
+        guard opened else { throw PlayerError.spotifyNotInstalled }
+        isIntentionalDisconnect = false
+    }
+
     func appRemoteDidEstablishConnection(_ appRemote: SPTAppRemote) {
+        isIntentionalDisconnect = false
         appRemote.playerAPI?.delegate = self
         appRemote.playerAPI?.subscribe(toPlayerState: { [weak self] _, _ in
             self?.schedulePlayerStateRefresh()
@@ -651,29 +759,19 @@ final class SpotifyPlaybackController: NSObject, PlaybackControlling, SPTAppRemo
 
     func appRemote(_ appRemote: SPTAppRemote, didDisconnectWithError error: Error?) {
         stateRefreshTask?.cancel()
-        guard !connectionContinuations.isEmpty else { return }
-        finishConnection(throwing: error ?? PlayerError.notConnected)
+        if !connectionContinuations.isEmpty {
+            finishConnection(throwing: error ?? PlayerError.notConnected)
+            return
+        }
+        if isIntentionalDisconnect {
+            isIntentionalDisconnect = false
+            return
+        }
+        disconnectContinuation?.yield(())
     }
 
     func appRemote(_ appRemote: SPTAppRemote, didFailConnectionAttemptWithError error: Error?) {
-        switch connectionStage {
-        case .direct:
-            guard let pendingWakeURI, !pendingWakeURI.isEmpty else {
-                finishConnection(throwing: PlayerError.message("Open Spotify, then try that control again."))
-                return
-            }
-            connectionStage = .awaitingSpotifyCallback
-            appRemote.authorizeAndPlayURI(pendingWakeURI, asRadio: false, additionalScopes: nil) { [weak self] opened in
-                guard !opened else { return }
-                Task { @MainActor [weak self] in
-                    self?.finishConnection(throwing: PlayerError.spotifyNotInstalled)
-                }
-            }
-        case .awaitingSpotifyCallback:
-            break
-        case .callback, .none:
-            finishConnection(throwing: error ?? PlayerError.notConnected)
-        }
+        finishConnection(throwing: PlayerError.message("Open Spotify, then try that control again."))
     }
 
     func playerStateDidChange(_ playerState: SPTAppRemotePlayerState) {
@@ -725,10 +823,10 @@ final class SpotifyPlaybackController: NSObject, PlaybackControlling, SPTAppRemo
     }
 
     private func finishConnection(throwing error: Error? = nil) {
+        connectionTimeoutTask?.cancel()
+        connectionTimeoutTask = nil
         let continuations = connectionContinuations
         connectionContinuations.removeAll()
-        connectionStage = nil
-        pendingWakeURI = nil
         for continuation in continuations {
             if let error { continuation.resume(throwing: error) }
             else { continuation.resume() }

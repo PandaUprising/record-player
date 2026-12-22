@@ -53,7 +53,7 @@ struct SpotifyPlaylist: Identifiable, Equatable, Sendable, Decodable {
         case isPublic = "public"
     }
 
-    private struct Owner: Decodable { let displayName: String?; let id: String }
+    private struct Owner: Decodable { let displayName: String?; let id: String? }
     private struct Image: Decodable { let url: URL }
     private struct Items: Decodable { let total: Int }
 
@@ -81,19 +81,18 @@ struct SpotifyPlaylist: Identifiable, Equatable, Sendable, Decodable {
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        let owner = try container.decode(Owner.self, forKey: .owner)
-        let images = try container.decodeIfPresent([Image].self, forKey: .images) ?? []
-        let items = try container.decodeIfPresent(Items.self, forKey: .items)
-            ?? container.decode(Items.self, forKey: .tracks)
         id = try container.decode(String.self, forKey: .id)
         name = try container.decode(String.self, forKey: .name)
-        ownerName = owner.displayName ?? owner.id
-        ownerID = owner.id
+        let owner = try? container.decode(Owner.self, forKey: .owner)
+        let images = (try? container.decodeIfPresent([Image].self, forKey: .images)) ?? []
+        let items = (try? container.decodeIfPresent(Items.self, forKey: .items)) ?? (try? container.decodeIfPresent(Items.self, forKey: .tracks))
+        ownerName = owner?.displayName ?? owner?.id ?? "Unknown"
+        ownerID = owner?.id ?? ""
         artworkURL = images.first?.url
-        spotifyURI = try container.decode(String.self, forKey: .uri)
-        itemCount = items.total
-        isCollaborative = try container.decode(Bool.self, forKey: .collaborative)
-        isPublic = try container.decodeIfPresent(Bool.self, forKey: .isPublic)
+        spotifyURI = (try? container.decode(String.self, forKey: .uri)) ?? "spotify:playlist:\(id)"
+        itemCount = items?.total ?? 0
+        isCollaborative = (try? container.decodeIfPresent(Bool.self, forKey: .collaborative)) ?? false
+        isPublic = try? container.decodeIfPresent(Bool.self, forKey: .isPublic)
     }
 }
 
@@ -261,6 +260,121 @@ struct ArtworkColour: Equatable, Sendable {
     let blue: Double
 }
 
+struct CachedLibrary: Codable, Sendable {
+    struct Playlist: Codable, Sendable {
+        let id: String
+        let name: String
+        let ownerName: String
+        let ownerID: String
+        let artworkURL: URL?
+        let spotifyURI: String
+        let itemCount: Int
+        let isCollaborative: Bool
+        let isPublic: Bool?
+
+        init(_ playlist: SpotifyPlaylist) {
+            id = playlist.id
+            name = playlist.name
+            ownerName = playlist.ownerName
+            ownerID = playlist.ownerID
+            artworkURL = playlist.artworkURL
+            spotifyURI = playlist.spotifyURI
+            itemCount = playlist.itemCount
+            isCollaborative = playlist.isCollaborative
+            isPublic = playlist.isPublic
+        }
+
+        var playlist: SpotifyPlaylist {
+            SpotifyPlaylist(id: id, name: name, ownerName: ownerName, ownerID: ownerID, artworkURL: artworkURL, spotifyURI: spotifyURI, itemCount: itemCount, isCollaborative: isCollaborative, isPublic: isPublic)
+        }
+    }
+
+    struct Album: Codable, Sendable {
+        let id: String
+        let name: String
+        let artistName: String
+        let artworkURL: URL?
+        let spotifyURI: String
+        let itemCount: Int
+
+        init(_ album: SpotifyAlbum) {
+            id = album.id
+            name = album.name
+            artistName = album.artistName
+            artworkURL = album.artworkURL
+            spotifyURI = album.spotifyURI
+            itemCount = album.itemCount
+        }
+
+        var album: SpotifyAlbum {
+            SpotifyAlbum(id: id, name: name, artistName: artistName, artworkURL: artworkURL, spotifyURI: spotifyURI, itemCount: itemCount)
+        }
+    }
+
+    let playlists: [Playlist]
+    let albums: [Album]
+    let likedSongs: LibraryItem
+
+    init(playlists: [SpotifyPlaylist], albums: [SpotifyAlbum], likedSongs: LibraryItem) {
+        self.playlists = playlists.map(Playlist.init)
+        self.albums = albums.map(Album.init)
+        self.likedSongs = likedSongs
+    }
+}
+
+struct SavedSpotifyPlaylist: Codable, Identifiable, Equatable, Sendable {
+    let id: String
+    var title: String
+    let spotifyURI: String
+
+    var libraryItem: LibraryItem {
+        LibraryItem(
+            id: "saved:\(id)",
+            kind: .playlist,
+            title: title,
+            subtitle: "Saved from Spotify",
+            artworkURL: nil,
+            spotifyURI: spotifyURI,
+            itemCount: 0,
+            isCollaborative: false,
+            isPublic: nil
+        )
+    }
+}
+
+enum SpotifyPlaylistLink {
+    /// Reads a copied Spotify playlist link or URI and returns the playlist ID.
+    static func playlistID(from text: String) -> String? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        if trimmed.lowercased().hasPrefix("spotify:") {
+            let parts = trimmed.split(separator: ":").map(String.init)
+            if parts.count == 3, parts[1] == "playlist" { return validID(parts[2]) }
+            if parts.count == 5, parts[1] == "user", parts[3] == "playlist" { return validID(parts[4]) }
+            return nil
+        }
+        guard let range = trimmed.range(of: "https?://[^\\s]+", options: [.regularExpression, .caseInsensitive]),
+              let url = URL(string: String(trimmed[range])),
+              let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              let host = components.host?.lowercased(),
+              host == "open.spotify.com" || host == "play.spotify.com" else { return nil }
+        let parts = components.path.split(separator: "/").map(String.init)
+        guard let index = parts.firstIndex(of: "playlist"), index + 1 < parts.count else { return nil }
+        return validID(parts[index + 1])
+    }
+
+    static func playlistURI(from text: String) -> String? {
+        playlistID(from: text).map { "spotify:playlist:\($0)" }
+    }
+
+    private static func validID(_ raw: String) -> String? {
+        let id = raw.split(separator: "?", maxSplits: 1).first.map(String.init) ?? raw
+        let trimmed = id.trimmingCharacters(in: CharacterSet(charactersIn: "/# "))
+        guard (16...40).contains(trimmed.count), trimmed.allSatisfy({ $0.isLetter || $0.isNumber }) else { return nil }
+        return trimmed
+    }
+}
+
 enum ArtworkPalette: String, CaseIterable, Equatable, Sendable {
     case sunset
     case ocean
@@ -287,6 +401,16 @@ enum VinylColourChoice: String, CaseIterable, Identifiable, Sendable {
 
     var id: Self { self }
     var title: String { self == .automatic ? "Auto" : rawValue.capitalized }
+}
+
+enum PlinthFinish: String, CaseIterable, Identifiable, Codable, Sendable {
+    case midnight
+    case walnut
+    case cream
+    case crimson
+
+    var id: Self { self }
+    var title: String { rawValue.capitalized }
 }
 
 enum AppTab: Hashable, Sendable { case library, turntable, settings }

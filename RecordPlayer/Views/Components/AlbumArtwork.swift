@@ -102,7 +102,7 @@ struct TonearmGeometry: Equatable {
             armLength: size * 0.60,
             restAngle: 3,
             minimumRecordAngle: 14,
-            maximumRecordAngle: 25
+            maximumRecordAngle: 30
         )
     }
 
@@ -114,8 +114,9 @@ struct TonearmGeometry: Equatable {
             playableRadius: size * 0.50,
             armLength: size * 0.76,
             restAngle: 2,
-            minimumRecordAngle: 14,
-            maximumRecordAngle: 27
+            // Starts at the outer groove (about 93% of the record radius), like portrait.
+            minimumRecordAngle: 9,
+            maximumRecordAngle: 32
         )
     }
 
@@ -142,14 +143,16 @@ struct TonearmGeometry: Equatable {
 struct TurntableView: View {
     let track: PlayerTrack
     let fallbackArtworkURL: URL?
+    let labelOverrideURL: URL?
     let vinylStyle: VinylStyle
     let vinylColourChoice: VinylColourChoice
+    let plinthFinish: PlinthFinish
     let isPlaying: Bool
     let isArmOnRecord: Bool
     let rotationController: VinylRotationController
     let isVisible: Bool
     let tonearmGroovePosition: Double
-    let onTonearmLanding: (TonearmDestination, Double?) -> Void
+    let onTonearmLanding: (TonearmDestination) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -175,19 +178,19 @@ struct TurntableView: View {
         .accessibilityLabel("Turntable, \(track.title) by \(track.artist), tonearm \(isArmOnRecord ? "on record" : "at rest")")
         .accessibilityHint("Double tap to \(isArmOnRecord ? "pause" : "play")")
         .accessibilityAddTraits(.isButton)
-        .accessibilityAction { onTonearmLanding(isArmOnRecord ? .rest : .record, nil) }
+        .accessibilityAction { onTonearmLanding(isArmOnRecord ? .rest : .record) }
     }
 
     private var plinth: some View {
         RoundedRectangle(cornerRadius: 32, style: .continuous)
             .fill(
                 LinearGradient(
-                    colors: [Color(red: 0.20, green: 0.17, blue: 0.19), Color(red: 0.105, green: 0.09, blue: 0.11)],
+                    colors: plinthFinish.colors,
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing
                 )
             )
-            .overlay { RoundedRectangle(cornerRadius: 32).stroke(.white.opacity(0.09), lineWidth: 1) }
+            .overlay { RoundedRectangle(cornerRadius: 32).stroke(plinthFinish.trimColour, lineWidth: 1) }
             .shadow(color: .black.opacity(0.5), radius: 28, y: 18)
     }
 
@@ -204,12 +207,16 @@ struct TurntableView: View {
                 fallbackArtworkURL: fallbackArtworkURL,
                 style: vinylStyle,
                 colourChoice: vinylColourChoice,
-                labelStyle: .artwork,
+                labelOverrideURL: labelOverrideURL,
                 rotationController: rotationController,
                 isVisible: isVisible,
                 reduceMotion: reduceMotion
             )
             .frame(width: recordSize, height: recordSize)
+
+            Color.clear
+                .frame(width: recordSize * 0.376, height: recordSize * 0.376)
+                .anchorPreference(key: RecordLabelAnchorKey.self, value: .bounds) { $0 }
         }
         .offset(x: -size * 0.075, y: size * 0.025)
     }
@@ -223,9 +230,9 @@ struct TurntableView: View {
                     Circle()
                         .fill(isPlaying ? vinylColourChoice.resolvedColor(for: track) : .gray)
                         .frame(width: 7, height: 7)
-                    Text(isPlaying ? "33 RPM" : "READY")
+                    Text(isPlaying ? "33 1/3 RPM" : "READY")
                         .font(.system(size: 8, weight: .bold, design: .monospaced))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(plinthFinish.captionColour)
                 }
                 Spacer()
                 deckScrew
@@ -236,38 +243,128 @@ struct TurntableView: View {
 
     private var deckScrew: some View {
         Circle()
-            .fill(Color(white: 0.22))
+            .fill(plinthFinish.screwColour)
             .frame(width: 9, height: 9)
-            .overlay { Rectangle().fill(.black.opacity(0.55)).frame(width: 5, height: 1) }
+            .overlay { Rectangle().fill(plinthFinish.screwSlotColour).frame(width: 5, height: 1) }
     }
 }
 
 enum VinylLabelStyle: Equatable { case artwork, typography }
+
+enum VinylFlipPolicy {
+    static let edgeAngle: Double = 90
+    static let liftScale: CGFloat = 1.06
+    static let tiltDuration: TimeInterval = 0.16
+
+    static func isEnabled(reduceMotion: Bool) -> Bool {
+        !reduceMotion
+    }
+}
 
 struct VinylRecordView: View {
     let track: PlayerTrack
     let fallbackArtworkURL: URL?
     let style: VinylStyle
     let colourChoice: VinylColourChoice
-    let labelStyle: VinylLabelStyle
+    var labelStyle: VinylLabelStyle = .artwork
+    var labelOverrideURL: URL? = nil
     let rotationController: VinylRotationController
     let isVisible: Bool
     let reduceMotion: Bool
+    @Environment(PowerStateMonitor.self) private var powerState: PowerStateMonitor?
+    @State private var shownTrack: PlayerTrack
+    @State private var flipAngle: Double = 0
+    @State private var flipScale: CGFloat = 1
+    @State private var flipTask: Task<Void, Never>?
+
+    init(
+        track: PlayerTrack,
+        fallbackArtworkURL: URL?,
+        style: VinylStyle,
+        colourChoice: VinylColourChoice,
+        labelStyle: VinylLabelStyle = .artwork,
+        labelOverrideURL: URL? = nil,
+        rotationController: VinylRotationController,
+        isVisible: Bool,
+        reduceMotion: Bool
+    ) {
+        self.track = track
+        self.fallbackArtworkURL = fallbackArtworkURL
+        self.style = style
+        self.colourChoice = colourChoice
+        self.labelStyle = labelStyle
+        self.labelOverrideURL = labelOverrideURL
+        self.rotationController = rotationController
+        self.isVisible = isVisible
+        self.reduceMotion = reduceMotion
+        _shownTrack = State(initialValue: track)
+    }
 
     var body: some View {
-        TimelineView(.animation(paused: animationIsPaused)) { context in
+        TimelineView(.animation(minimumInterval: frameInterval, paused: animationIsPaused)) { context in
             let degrees = reduceMotion ? 0 : rotationController.angle(at: context.date)
 
             VinylRecordSurface(
-                track: track,
+                track: shownTrack,
                 fallbackArtworkURL: fallbackArtworkURL,
+                labelOverrideURL: labelOverrideURL,
                 style: style,
                 colourChoice: colourChoice,
                 labelStyle: labelStyle
             )
             .equatable()
             .rotationEffect(.degrees(degrees))
+            .rotation3DEffect(.degrees(flipAngle), axis: (x: 1, y: 0, z: 0), anchor: .center, perspective: 0.35)
+            .scaleEffect(flipScale)
         }
+        .onChange(of: track) { oldTrack, newTrack in
+            if newTrack.id == oldTrack.id {
+                // The same song gets a second snapshot once its artwork loads. Take the
+                // new colours and artwork at once so the record does not keep the
+                // fallback palette colour until the song is played again.
+                shownTrack = newTrack
+            } else {
+                flipRecord()
+            }
+        }
+        .onDisappear {
+            flipTask?.cancel()
+            flipTask = nil
+            flipAngle = 0
+            flipScale = 1
+            shownTrack = track
+        }
+    }
+
+    // Tips the old record to its edge, swaps in the new one, then settles it back down.
+    private func flipRecord() {
+        guard VinylFlipPolicy.isEnabled(reduceMotion: reduceMotion) else {
+            shownTrack = track
+            return
+        }
+        flipTask?.cancel()
+        flipAngle = 0
+        flipScale = 1
+        withAnimation(.easeIn(duration: VinylFlipPolicy.tiltDuration)) {
+            flipAngle = VinylFlipPolicy.edgeAngle
+            flipScale = VinylFlipPolicy.liftScale
+        }
+        flipTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(VinylFlipPolicy.tiltDuration))
+            guard !Task.isCancelled else { return }
+            flipAngle = -VinylFlipPolicy.edgeAngle
+            // A same-song update may have arrived during the tilt; keep it if so.
+            if shownTrack.id != track.id { shownTrack = track }
+            withAnimation(.spring(response: 0.42, dampingFraction: 0.72)) {
+                flipAngle = 0
+                flipScale = 1
+            }
+        }
+    }
+
+    // The spin uses time-based angles, so capping the frame rate keeps the 33 1/3 RPM speed.
+    private var frameInterval: TimeInterval {
+        VinylAnimationPolicy.frameInterval(isLowPowerModeEnabled: powerState?.isLowPowerModeEnabled == true)
     }
 
     private var animationIsPaused: Bool {
@@ -280,8 +377,15 @@ struct VinylRecordView: View {
 }
 
 enum VinylAnimationPolicy {
+    static let standardFrameInterval: TimeInterval = 1.0 / 60.0
+    static let lowPowerFrameInterval: TimeInterval = 1.0 / 20.0
+
     static func isPaused(reduceMotion: Bool, isVisible: Bool, isAnimating: Bool) -> Bool {
         reduceMotion || !isVisible || !isAnimating
+    }
+
+    static func frameInterval(isLowPowerModeEnabled: Bool) -> TimeInterval {
+        isLowPowerModeEnabled ? lowPowerFrameInterval : standardFrameInterval
     }
 }
 
@@ -293,6 +397,7 @@ struct VinylRenderKey: Equatable {
     let artworkIdentifier: String?
     let artworkURL: URL?
     let fallbackArtworkURL: URL?
+    let labelOverrideURL: URL?
     let artworkDataCount: Int?
     let artworkColours: [ArtworkColour]
     let palette: ArtworkPalette
@@ -305,7 +410,8 @@ struct VinylRenderKey: Equatable {
         fallbackArtworkURL: URL?,
         style: VinylStyle,
         colourChoice: VinylColourChoice,
-        labelStyle: VinylLabelStyle
+        labelStyle: VinylLabelStyle = .artwork,
+        labelOverrideURL: URL? = nil
     ) {
         trackID = track.id
         title = track.title
@@ -314,6 +420,7 @@ struct VinylRenderKey: Equatable {
         artworkIdentifier = track.artworkIdentifier
         artworkURL = track.artworkURL
         self.fallbackArtworkURL = fallbackArtworkURL
+        self.labelOverrideURL = labelOverrideURL
         artworkDataCount = track.artworkData?.count
         artworkColours = track.artworkColours
         palette = track.palette
@@ -326,6 +433,7 @@ struct VinylRenderKey: Equatable {
 private struct VinylRecordSurface: View, Equatable {
     let track: PlayerTrack
     let fallbackArtworkURL: URL?
+    let labelOverrideURL: URL?
     let style: VinylStyle
     let colourChoice: VinylColourChoice
     let labelStyle: VinylLabelStyle
@@ -336,7 +444,8 @@ private struct VinylRecordSurface: View, Equatable {
             fallbackArtworkURL: fallbackArtworkURL,
             style: style,
             colourChoice: colourChoice,
-            labelStyle: labelStyle
+            labelStyle: labelStyle,
+            labelOverrideURL: labelOverrideURL
         )
     }
 
@@ -345,41 +454,79 @@ private struct VinylRecordSurface: View, Equatable {
     }
 
     var body: some View {
-        ZStack {
-            VinylSurface(
-                style: style,
-                colours: style == .splatter
-                    ? colourChoice.resolvedSplatterPalette(for: track)
-                    : colourChoice.resolvedPalette(for: track),
-                seed: StableVinylSeed.value(for: track.artworkIdentifier ?? track.id)
-            )
+        GeometryReader { proxy in
+            let size = min(proxy.size.width, proxy.size.height)
+            let labelSize = size * 0.376
+            let spindleSize = size * 0.031
 
-            ForEach(1..<13) { groove in
-                Circle()
-                    .stroke(.white.opacity(groove.isMultiple(of: 3) ? 0.10 : 0.04), lineWidth: 0.7)
-                    .padding(CGFloat(groove) * 5.7)
+            ZStack {
+                VinylSurface(
+                    style: style,
+                    colours: colourChoice.resolvedSurfacePalette(for: track, style: style),
+                    seed: StableVinylSeed.value(for: track.artworkIdentifier ?? track.id)
+                )
+
+                ForEach(1..<13) { groove in
+                    Circle()
+                        .stroke(.white.opacity(groove.isMultiple(of: 3) ? 0.10 : 0.04), lineWidth: max(0.6, size * 0.0024))
+                        .padding(CGFloat(groove) * size * 0.0198)
+                }
+
+                RecordLabelSlot(
+                    track: track,
+                    fallbackArtworkURL: fallbackArtworkURL,
+                    labelOverrideURL: labelOverrideURL,
+                    colourChoice: colourChoice,
+                    labelStyle: labelStyle,
+                    diameter: labelSize
+                )
+
+                Circle().fill(.black).frame(width: spindleSize, height: spindleSize)
+                    .overlay(Circle().stroke(.white.opacity(0.5), lineWidth: max(0.8, size * 0.0035)))
             }
-
-            recordLabel
-                .frame(width: 108, height: 108)
-
-            Circle().fill(.black).frame(width: 9, height: 9)
-                .overlay(Circle().stroke(.white.opacity(0.5), lineWidth: 1))
+            .frame(width: size, height: size)
+            .clipShape(Circle())
+            .overlay(Circle().stroke(.white.opacity(style == .translucent ? 0.28 : 0.12), lineWidth: max(1, size * 0.0035)))
+            .drawingGroup(opaque: false, colorMode: .linear)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .clipShape(Circle())
-        .overlay(Circle().stroke(.white.opacity(style == .translucent ? 0.28 : 0.12), lineWidth: 1))
-        .drawingGroup(opaque: false, colorMode: .linear)
+    }
+}
+
+private struct RecordLabelSlot: View {
+    let track: PlayerTrack
+    let fallbackArtworkURL: URL?
+    let labelOverrideURL: URL?
+    let colourChoice: VinylColourChoice
+    let labelStyle: VinylLabelStyle
+    let diameter: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ZStack {
+            label
+                .id(labelKey)
+                .transition(.opacity)
+        }
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: labelKey)
     }
 
-    @ViewBuilder private var recordLabel: some View {
+    @ViewBuilder private var label: some View {
         switch labelStyle {
         case .artwork:
-            TrackArtworkView(track: track, fallbackURL: fallbackArtworkURL)
+            TrackArtworkView(track: track, fallbackURL: fallbackArtworkURL, preferredURL: labelOverrideURL)
+                .frame(width: diameter, height: diameter)
                 .clipShape(Circle())
-                .overlay(Circle().stroke(.white.opacity(0.24), lineWidth: 1))
+                .overlay(Circle().stroke(.white.opacity(0.24), lineWidth: max(0.8, diameter * 0.009)))
         case .typography:
-            TypographyRecordLabel(track: track, colour: colourChoice.resolvedColor(for: track))
+            TypographyRecordLabel(track: track, colour: colourChoice.resolvedColor(for: track), diameter: diameter)
+                .frame(width: diameter, height: diameter)
         }
+    }
+
+    private var labelKey: String {
+        let mode = labelStyle == .typography ? "type:\(colourChoice.rawValue)" : "art"
+        return "\(track.id)|\(track.title)|\(track.artist)|\(mode)|\(track.artworkIdentifier ?? "")|\(labelOverrideURL?.absoluteString ?? "")"
     }
 }
 
@@ -388,15 +535,24 @@ struct TrackArtworkView: View {
     @Environment(\.displayScale) private var displayScale
     let track: PlayerTrack
     let fallbackURL: URL?
+    var preferredURL: URL? = nil
     @State private var image: UIImage?
     @State private var displayedImageKey = ""
     @State private var activeRequestKey = ""
 
     var body: some View {
         GeometryReader { proxy in
+            let isTiny = proxy.size.width < 48
             ZStack {
                 LinearGradient(colors: track.palette.colors, startPoint: .topLeading, endPoint: .bottomTrailing)
-                fallback.opacity(image == nil ? 1 : 0)
+                if isTiny {
+                    Image(systemName: "music.note")
+                        .font(.system(size: max(6, proxy.size.width * 0.34)))
+                        .foregroundStyle(.white.opacity(0.9))
+                        .opacity(image == nil ? 1 : 0)
+                } else {
+                    fallback.opacity(image == nil ? 1 : 0)
+                }
 
                 if let image {
                     Image(uiImage: image)
@@ -405,7 +561,9 @@ struct TrackArtworkView: View {
                         .id(displayedImageKey)
                         .transition(.opacity)
                 } else if hasArtworkSource {
-                    ProgressView().tint(.white)
+                    ProgressView()
+                        .tint(.white)
+                        .scaleEffect(isTiny ? 0.5 : 1)
                 }
             }
             .clipped()
@@ -416,6 +574,7 @@ struct TrackArtworkView: View {
     }
 
     private var sourceKey: String {
+        if let preferredURL { return "url:\(preferredURL.absoluteString)" }
         if track.artworkData != nil {
             return "data:\(track.artworkIdentifier ?? track.id):\(track.artworkData?.count ?? 0)"
         }
@@ -423,7 +582,7 @@ struct TrackArtworkView: View {
     }
 
     private var hasArtworkSource: Bool {
-        track.artworkData != nil || track.artworkURL != nil || fallbackURL != nil
+        preferredURL != nil || track.artworkData != nil || track.artworkURL != nil || fallbackURL != nil
     }
 
     private func requestKey(for targetSize: CGSize) -> String {
@@ -436,7 +595,9 @@ struct TrackArtworkView: View {
         activeRequestKey = requestKey
 
         let loadedImage: UIImage?
-        if let data = track.artworkData {
+        if let preferredURL {
+            loadedImage = await artworkStore.image(for: preferredURL, targetSize: targetSize, scale: displayScale)
+        } else if let data = track.artworkData {
             loadedImage = await artworkStore.image(
                 for: data,
                 identifier: track.artworkIdentifier ?? track.id,
@@ -471,31 +632,51 @@ struct InteractiveTonearm: View {
     let accent: Color
     let isOnRecord: Bool
     let groovePosition: Double
-    let onLanding: (TonearmDestination, Double?) -> Void
+    let onLanding: (TonearmDestination) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var dragAngle: Double?
     @State private var dragDestination: TonearmDestination?
     @State private var landingCount = 0
+    @State private var isLifted = false
+    @State private var liftTask: Task<Void, Never>?
 
     var body: some View {
         arm
             .frame(width: geometry.size * 0.18, height: geometry.armLength, alignment: .top)
             .rotationEffect(.degrees(displayAngle), anchor: .top)
+            .scaleEffect(isRaised ? 1.045 : 1, anchor: .top)
+            .shadow(color: .black.opacity(isRaised ? 0.5 : 0.2), radius: isRaised ? 12 : 4, y: isRaised ? 10 : 3)
             .position(x: geometry.pivot.x, y: geometry.pivot.y + geometry.armLength / 2)
             .contentShape(Rectangle())
             .gesture(dragGesture)
-            .scaleEffect(dragAngle == nil || reduceMotion ? 1 : 1.035, anchor: .top)
-            .shadow(color: .black.opacity(dragAngle == nil ? 0.2 : 0.55), radius: dragAngle == nil ? 4 : 12, y: dragAngle == nil ? 3 : 9)
             .animation(.spring(response: 0.55, dampingFraction: 0.76), value: displayAngle)
             .animation(.easeOut(duration: 0.16), value: dragAngle != nil)
+            .onChange(of: isOnRecord) { _, _ in liftAndDrop() }
+            .onChange(of: groovePosition) { oldValue, newValue in
+                if isOnRecord, newValue < oldValue - 0.2 { liftAndDrop() }
+            }
+            .onDisappear { liftTask?.cancel() }
             .sensoryFeedback(.selection, trigger: dragDestination)
             .sensoryFeedback(.impact(weight: .light), trigger: landingCount)
             .accessibilityLabel("Tonearm")
             .accessibilityValue(isOnRecord ? "On record" : "At rest")
             .accessibilityHint("Double tap to \(isOnRecord ? "pause" : "play")")
-            .accessibilityAction { land(isOnRecord ? .rest : .record, angle: nil) }
+            .accessibilityAction { land(isOnRecord ? .rest : .record) }
             .frame(width: geometry.size, height: geometry.size)
             .coordinateSpace(.named("tonearm-\(geometry.size)"))
+    }
+
+    private var isRaised: Bool { !reduceMotion && (dragAngle != nil || isLifted) }
+
+    private func liftAndDrop() {
+        guard !reduceMotion else { return }
+        liftTask?.cancel()
+        withAnimation(.easeOut(duration: 0.14)) { isLifted = true }
+        liftTask = Task {
+            try? await Task.sleep(for: .seconds(0.38))
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeIn(duration: 0.2)) { isLifted = false }
+        }
     }
 
     private var arm: some View {
@@ -531,11 +712,11 @@ struct InteractiveTonearm: View {
             .onEnded { value in
                 let distance = hypot(value.translation.width, value.translation.height)
                 guard distance >= 5 else {
-                    land(isOnRecord ? .rest : .record, angle: nil)
+                    land(isOnRecord ? .rest : .record)
                     return
                 }
                 let destination = geometry.destination(for: value.location)
-                land(destination, angle: geometry.clampedAngle(for: value.location))
+                land(destination)
             }
     }
 
@@ -544,16 +725,16 @@ struct InteractiveTonearm: View {
         return isOnRecord ? geometry.recordAngle(for: groovePosition) : geometry.restAngle
     }
 
-    private func land(_ destination: TonearmDestination, angle: Double?) {
-        let position = angle.map(geometry.groovePosition(for:))
+    private func land(_ destination: TonearmDestination) {
         dragAngle = nil
         dragDestination = nil
         landingCount += 1
-        onLanding(destination, position)
+        liftAndDrop()
+        onLanding(destination)
     }
 }
 
-private struct VinylSurface: View {
+struct VinylSurface: View {
     let style: VinylStyle
     let colours: [Color]
     let seed: UInt64
@@ -614,15 +795,42 @@ private struct VinylSurface: View {
         Canvas(opaque: false, colorMode: .linear, rendersAsynchronously: true) { context, size in
             let centre = CGPoint(x: size.width / 2, y: size.height / 2)
             let scale = min(size.width, size.height)
-            let paint = patternColours.first ?? .white
+            let paints = patternColours.isEmpty ? [Color.white] : patternColours
+            let primaryPaint = paints[0]
+            let secondaryPaint = paints.count > 1 ? paints[1] : primaryPaint
+            let isCompact = scale < 70
+            let streakCount = isCompact ? 36 : 68
+            let poolBlobCount = isCompact ? 26 : (scale < 200 ? 46 : 72)
+            let dropletCount = isCompact ? 60 : (scale < 200 ? 110 : 180)
+            let grainCount = isCompact ? 24 : 64
             var random = SeededVinylRandom(seed: seed)
 
-            // Dense tapered paint streaks, thrown radially from beneath the label.
-            for index in 0..<68 {
-                let sector = CGFloat(index) / 68 * .pi * 2
-                let angle = sector + random.cgFloat(in: -0.075...0.075)
+            func ellipsePath(centre: CGPoint, angle: CGFloat, along: CGFloat, across: CGFloat) -> Path {
                 let direction = CGVector(dx: cos(angle), dy: sin(angle))
                 let perpendicular = CGVector(dx: -direction.dy, dy: direction.dx)
+                var path = Path()
+                let steps = 14
+                for step in 0...steps {
+                    let t = CGFloat(step) / CGFloat(steps) * .pi * 2
+                    let a = cos(t) * along
+                    let b = sin(t) * across
+                    let p = CGPoint(
+                        x: centre.x + direction.dx * a + perpendicular.dx * b,
+                        y: centre.y + direction.dy * a + perpendicular.dy * b
+                    )
+                    if step == 0 { path.move(to: p) } else { path.addLine(to: p) }
+                }
+                path.closeSubpath()
+                return path
+            }
+
+            // Dense tapered paint streaks, kept as an even sunburst thrown from beneath the label.
+            for index in 0..<streakCount {
+                let sector = CGFloat(index) / CGFloat(streakCount) * .pi * 2
+                let angle = sector + random.cgFloat(in: -0.07...0.07)
+                let direction = CGVector(dx: cos(angle), dy: sin(angle))
+                let perpendicular = CGVector(dx: -direction.dy, dy: direction.dx)
+                let paint = index.isMultiple(of: 3) ? secondaryPaint : primaryPaint
                 let innerRadius = scale * random.cgFloat(in: 0.105...0.19)
                 let outerRadius = scale * random.cgFloat(in: index.isMultiple(of: 4) ? 0.39...0.54 : 0.25...0.48)
                 let middleRadius = (innerRadius + outerRadius) * random.cgFloat(in: 0.48...0.64)
@@ -638,66 +846,131 @@ private struct VinylSurface: View {
                     )
                 }
 
-                let inner = point(radius: innerRadius)
-                let middle = point(radius: middleRadius, sideways: bend)
-                let tip = point(radius: outerRadius, sideways: bend * 0.35)
-                var burst = Path()
-                burst.move(to: CGPoint(x: inner.x + perpendicular.dx * innerWidth, y: inner.y + perpendicular.dy * innerWidth))
-                burst.addQuadCurve(
-                    to: CGPoint(x: middle.x + perpendicular.dx * middleWidth, y: middle.y + perpendicular.dy * middleWidth),
-                    control: point(radius: (innerRadius + middleRadius) * 0.52, sideways: bend * 0.65 + innerWidth * 0.35)
+                func burst(inner iw: CGFloat, middle mw: CGFloat, tip tw: CGFloat, along: CGFloat = 0, side: CGFloat = 0) -> Path {
+                    func p(_ radius: CGFloat, _ sideways: CGFloat = 0) -> CGPoint {
+                        point(radius: radius + along, sideways: sideways + side)
+                    }
+                    var path = Path()
+                    path.move(to: p(innerRadius, iw))
+                    path.addQuadCurve(
+                        to: p(middleRadius, bend + mw),
+                        control: p((innerRadius + middleRadius) * 0.52, bend * 0.65 + iw * 0.35)
+                    )
+                    path.addQuadCurve(
+                        to: p(outerRadius, bend * 0.35 + tw),
+                        control: p(outerRadius * 0.82, bend * 1.25 + mw * 0.2)
+                    )
+                    path.addQuadCurve(
+                        to: p(middleRadius, bend - mw * 0.72),
+                        control: p(outerRadius * 0.76, bend * 0.15 - mw * 0.75)
+                    )
+                    path.addQuadCurve(
+                        to: p(innerRadius, -iw * 0.8),
+                        control: p(middleRadius * 0.72, -iw * 0.65)
+                    )
+                    path.closeSubpath()
+                    return path
+                }
+
+                let thickness = scale * 0.0024
+                // Soft shadow under the paint gives each streak thickness.
+                context.fill(
+                    burst(inner: innerWidth * 1.16, middle: middleWidth * 1.16, tip: tipWidth * 1.16, along: thickness),
+                    with: .color(.black.opacity(0.24))
                 )
-                burst.addQuadCurve(
-                    to: CGPoint(x: tip.x + perpendicular.dx * tipWidth, y: tip.y + perpendicular.dy * tipWidth),
-                    control: point(radius: outerRadius * 0.82, sideways: bend * 1.25 + middleWidth * 0.2)
+                context.fill(
+                    burst(inner: innerWidth, middle: middleWidth, tip: tipWidth),
+                    with: .color(paint.opacity(random.double(in: 0.78...0.96)))
                 )
-                burst.addQuadCurve(
-                    to: CGPoint(x: middle.x - perpendicular.dx * middleWidth * 0.72, y: middle.y - perpendicular.dy * middleWidth * 0.72),
-                    control: point(radius: outerRadius * 0.76, sideways: bend * 0.15 - middleWidth * 0.75)
+                // A narrow sheen along one edge reads as wet paint.
+                context.fill(
+                    burst(inner: innerWidth * 0.26, middle: middleWidth * 0.26, tip: tipWidth * 0.3, along: -thickness * 0.2, side: innerWidth * 0.42),
+                    with: .color(.white.opacity(0.18))
                 )
-                burst.addQuadCurve(
-                    to: CGPoint(x: inner.x - perpendicular.dx * innerWidth * 0.8, y: inner.y - perpendicular.dy * innerWidth * 0.8),
-                    control: point(radius: middleRadius * 0.72, sideways: -innerWidth * 0.65)
-                )
-                burst.closeSubpath()
-                context.fill(burst, with: .color(paint.opacity(random.double(in: 0.72...0.96))))
 
                 if index.isMultiple(of: 3) {
-                    let dropRadius = scale * random.cgFloat(in: 0.003...0.011)
-                    let dropCentre = point(radius: outerRadius + scale * random.cgFloat(in: 0.004...0.03), sideways: bend)
-                    context.fill(
-                        Path(ellipseIn: CGRect(x: dropCentre.x - dropRadius, y: dropCentre.y - dropRadius, width: dropRadius * 2.1, height: dropRadius * random.cgFloat(in: 1.2...2.1))),
-                        with: .color(paint.opacity(0.9))
-                    )
+                    let dropRadius = scale * random.cgFloat(in: 0.0035...0.011)
+                    let gap = scale * random.cgFloat(in: 0.004...0.032)
+                    let dropEdge = outerRadius + gap + dropRadius * 2
+                    // Keep each drop inside the record edge instead of clipping it.
+                    if dropEdge < scale * 0.492 {
+                        let dropCentre = point(radius: outerRadius + gap + dropRadius, sideways: bend * 0.35)
+                        let tailLength = dropRadius * random.cgFloat(in: 2.2...4.6)
+                        var drop = ellipsePath(centre: dropCentre, angle: angle, along: dropRadius * 1.4, across: dropRadius * 0.8)
+                        let tailBaseRadius = outerRadius + gap + dropRadius * 0.2
+                        drop.move(to: point(radius: tailBaseRadius, sideways: bend * 0.35 + dropRadius * 0.55))
+                        drop.addLine(to: point(radius: outerRadius + gap - tailLength, sideways: bend * 0.35))
+                        drop.addLine(to: point(radius: tailBaseRadius, sideways: bend * 0.35 - dropRadius * 0.55))
+                        drop.closeSubpath()
+                        context.fill(drop, with: .color(paint.opacity(0.94)))
+                    }
                 }
             }
 
-            // Uneven pools merge the separate streaks into a pressed-paint centre.
-            for _ in 0..<72 {
-                let angle = random.cgFloat(in: 0...(.pi * 2))
+            // Uneven pools merge the streaks into a pressed-paint centre. Each layer is one fill,
+            // so overlapping blobs never darken each other.
+            var primaryPools = Path()
+            var secondaryPools = Path()
+            for blobIndex in 0..<poolBlobCount {
+                let angle = random.cgFloat(in: 0 ... (.pi * 2))
                 let radius = scale * random.cgFloat(in: 0.10...0.29)
-                let diameter = scale * random.cgFloat(in: 0.008...0.052)
-                let x = centre.x + cos(angle) * radius
-                let y = centre.y + sin(angle) * radius
-                let rect = CGRect(
-                    x: x - diameter / 2,
-                    y: y - diameter * 0.34,
-                    width: diameter,
-                    height: diameter * random.cgFloat(in: 0.44...1.16)
+                let diameter = scale * random.cgFloat(in: 0.014...0.058)
+                let blobCentre = CGPoint(x: centre.x + cos(angle) * radius, y: centre.y + sin(angle) * radius)
+                let blob = ellipsePath(
+                    centre: blobCentre,
+                    angle: random.cgFloat(in: 0 ... (.pi * 2)),
+                    along: diameter * random.cgFloat(in: 0.55...0.9),
+                    across: diameter * random.cgFloat(in: 0.24...0.58)
                 )
-                context.fill(Path(ellipseIn: rect), with: .color(paint.opacity(random.double(in: 0.58...0.9))))
+                if blobIndex.isMultiple(of: 5) {
+                    secondaryPools.addPath(blob)
+                } else {
+                    primaryPools.addPath(blob)
+                }
             }
+            context.fill(primaryPools, with: .color(primaryPaint.opacity(0.92)))
+            context.fill(secondaryPools, with: .color(secondaryPaint.opacity(0.88)))
 
             // Fine satellite droplets and skips break up the otherwise radial print.
-            for _ in 0..<180 {
-                let angle = random.cgFloat(in: 0...(.pi * 2))
+            var primaryDroplets = Path()
+            var secondaryDroplets = Path()
+            for dropletIndex in 0..<dropletCount {
+                let angle = random.cgFloat(in: 0 ... (.pi * 2))
                 let radius = scale * random.cgFloat(in: 0.16...0.53)
                 let diameter = scale * random.cgFloat(in: 0.002...0.014)
-                let x = centre.x + cos(angle) * radius
-                let y = centre.y + sin(angle) * radius
-                let rect = CGRect(x: x, y: y, width: diameter, height: diameter * random.cgFloat(in: 0.45...1.4))
-                context.fill(Path(ellipseIn: rect), with: .color(paint.opacity(random.double(in: 0.66...0.94))))
+                let dropCentre = CGPoint(x: centre.x + cos(angle) * radius, y: centre.y + sin(angle) * radius)
+                let drop = ellipsePath(
+                    centre: dropCentre,
+                    angle: angle,
+                    along: diameter * random.cgFloat(in: 0.55...0.95),
+                    across: diameter * random.cgFloat(in: 0.22...0.5)
+                )
+                if dropletIndex.isMultiple(of: 4) {
+                    secondaryDroplets.addPath(drop)
+                } else {
+                    primaryDroplets.addPath(drop)
+                }
             }
+            context.fill(primaryDroplets, with: .color(primaryPaint.opacity(0.92)))
+            context.fill(secondaryDroplets, with: .color(secondaryPaint.opacity(0.9)))
+
+            // Fine grain gives the paint a little texture.
+            var lightGrain = Path()
+            var darkGrain = Path()
+            for grainIndex in 0..<grainCount {
+                let angle = random.cgFloat(in: 0 ... (.pi * 2))
+                let radius = scale * random.cgFloat(in: 0.10...0.47)
+                let diameter = scale * random.cgFloat(in: 0.0015...0.0045)
+                let grainCentre = CGPoint(x: centre.x + cos(angle) * radius, y: centre.y + sin(angle) * radius)
+                let grain = Path(ellipseIn: CGRect(x: grainCentre.x - diameter / 2, y: grainCentre.y - diameter / 2, width: diameter, height: diameter))
+                if grainIndex.isMultiple(of: 2) {
+                    lightGrain.addPath(grain)
+                } else {
+                    darkGrain.addPath(grain)
+                }
+            }
+            context.fill(lightGrain, with: .color(.white.opacity(0.16)))
+            context.fill(darkGrain, with: .color(.black.opacity(0.16)))
         }
     }
 }
@@ -734,29 +1007,35 @@ private struct SeededVinylRandom {
 private struct TypographyRecordLabel: View {
     let track: PlayerTrack
     let colour: Color
+    let diameter: CGFloat
 
     var body: some View {
+        let scale = diameter / 108
         ZStack {
             Circle().fill(colour.opacity(0.92))
-            Circle().stroke(.white.opacity(0.24), lineWidth: 1).padding(8)
-            VStack(spacing: 4) {
+            Circle().stroke(.white.opacity(0.24), lineWidth: max(0.6, scale)).padding(8 * scale)
+            VStack(spacing: 4 * scale) {
                 Text(track.title)
-                    .font(.system(size: 11, weight: .black, design: .rounded))
+                    .font(.system(size: 11 * scale, weight: .black, design: .rounded))
                     .lineLimit(2)
                     .multilineTextAlignment(.center)
                 Text(track.artist.uppercased())
-                    .font(.system(size: 5.5, weight: .bold, design: .rounded))
-                    .tracking(0.8)
+                    .font(.system(size: 5.5 * scale, weight: .bold, design: .rounded))
+                    .tracking(0.8 * scale)
                     .opacity(0.75)
             }
             .foregroundStyle(.white)
-            .padding(16)
+            .padding(16 * scale)
         }
         .clipShape(Circle())
     }
 }
 
 extension VinylColourChoice {
+    func resolvedSurfacePalette(for track: PlayerTrack, style: VinylStyle) -> [Color] {
+        style == .splatter ? resolvedSplatterPalette(for: track) : resolvedPalette(for: track)
+    }
+
     func resolvedColor(for track: PlayerTrack) -> Color {
         switch self {
         case .automatic:
@@ -791,16 +1070,19 @@ extension VinylColourChoice {
     func resolvedSplatterPalette(for track: PlayerTrack) -> [Color] {
         guard self == .automatic, let base = track.artworkColours.first else {
             let palette = resolvedPalette(for: track)
-            return [palette.first ?? .gray, palette.dropFirst().first ?? .white]
+            if palette.count >= 3 { return Array(palette.prefix(3)) }
+            let baseColor = palette.first ?? .gray
+            let accent = palette.dropFirst().first ?? .white
+            return [baseColor, accent, accent.opacity(0.7)]
         }
 
-        let accent = track.artworkColours.dropFirst().max { first, second in
+        let candidate = track.artworkColours.dropFirst().max { first, second in
             base.colourDistanceSquared(to: first) < base.colourDistanceSquared(to: second)
         } ?? base.contrastingVinylColour
-        let usableAccent = base.colourDistanceSquared(to: accent) > 0.075
-            ? accent
+        let accent = base.colourDistanceSquared(to: candidate) > 0.075
+            ? candidate
             : base.contrastingVinylColour
-        return [base.swiftUIColor, usableAccent.swiftUIColor]
+        return [base.swiftUIColor, accent.swiftUIColor, accent.companionTone.swiftUIColor]
     }
 }
 
@@ -825,6 +1107,19 @@ private extension ArtworkColour {
             blue: blue + (1 - blue) * 0.78
         )
     }
+
+    // A second paint tone that is clearly lighter or darker than the accent.
+    var companionTone: ArtworkColour {
+        let luminance = red * 0.2126 + green * 0.7152 + blue * 0.0722
+        if luminance > 0.55 {
+            return ArtworkColour(red: red * 0.55, green: green * 0.55, blue: blue * 0.55)
+        }
+        return ArtworkColour(
+            red: red + (1 - red) * 0.55,
+            green: green + (1 - green) * 0.55,
+            blue: blue + (1 - blue) * 0.55
+        )
+    }
 }
 
 extension ArtworkPalette {
@@ -837,4 +1132,28 @@ extension ArtworkPalette {
     }
 
     var accent: Color { colors[1] }
+}
+
+extension PlinthFinish {
+    var colors: [Color] {
+        switch self {
+        case .midnight: [Color(red: 0.20, green: 0.17, blue: 0.19), Color(red: 0.105, green: 0.09, blue: 0.11)]
+        case .walnut: [Color(red: 0.46, green: 0.30, blue: 0.18), Color(red: 0.25, green: 0.15, blue: 0.09)]
+        case .cream: [Color(red: 0.94, green: 0.90, blue: 0.82), Color(red: 0.80, green: 0.74, blue: 0.63)]
+        case .crimson: [Color(red: 0.60, green: 0.13, blue: 0.16), Color(red: 0.35, green: 0.07, blue: 0.10)]
+        }
+    }
+
+    var trimColour: Color { self == .cream ? .black.opacity(0.14) : .white.opacity(0.10) }
+    var screwColour: Color { self == .cream ? Color(white: 0.64) : Color(white: 0.22) }
+    var screwSlotColour: Color { self == .cream ? .black.opacity(0.35) : .black.opacity(0.55) }
+    var captionColour: Color { self == .cream ? Color(white: 0.34) : Color(white: 0.76) }
+}
+
+struct RecordLabelAnchorKey: PreferenceKey {
+    static let defaultValue: Anchor<CGRect>? = nil
+
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        value = value ?? nextValue()
+    }
 }

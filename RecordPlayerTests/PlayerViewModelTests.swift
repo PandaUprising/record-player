@@ -345,6 +345,13 @@ final class PlayerViewModelTests: XCTestCase {
         }
     }
 
+    func testSplatterPaletteProvidesThreeTonesForEveryColourChoice() {
+        let track = DemoCatalog.tracks[0]
+        for choice in VinylColourChoice.allCases {
+            XCTAssertEqual(choice.resolvedSplatterPalette(for: track).count, 3, "\(choice)")
+        }
+    }
+
     func testStableVinylSeedDoesNotChangeBetweenRenders() {
         XCTAssertEqual(StableVinylSeed.value(for: "spotify:track:one"), StableVinylSeed.value(for: "spotify:track:one"))
         XCTAssertNotEqual(StableVinylSeed.value(for: "spotify:track:one"), StableVinylSeed.value(for: "spotify:track:two"))
@@ -356,22 +363,19 @@ final class PlayerViewModelTests: XCTestCase {
             track: track,
             fallbackArtworkURL: nil,
             style: .translucent,
-            colourChoice: .automatic,
-            labelStyle: .artwork
+            colourChoice: .automatic
         )
         let identical = VinylRenderKey(
             track: track,
             fallbackArtworkURL: nil,
             style: .translucent,
-            colourChoice: .automatic,
-            labelStyle: .artwork
+            colourChoice: .automatic
         )
         let changedStyle = VinylRenderKey(
             track: track,
             fallbackArtworkURL: nil,
             style: .splatter,
-            colourChoice: .automatic,
-            labelStyle: .artwork
+            colourChoice: .automatic
         )
 
         XCTAssertEqual(original, identical)
@@ -383,6 +387,79 @@ final class PlayerViewModelTests: XCTestCase {
         XCTAssertTrue(VinylAnimationPolicy.isPaused(reduceMotion: true, isVisible: true, isAnimating: true))
         XCTAssertTrue(VinylAnimationPolicy.isPaused(reduceMotion: false, isVisible: false, isAnimating: true))
         XCTAssertTrue(VinylAnimationPolicy.isPaused(reduceMotion: false, isVisible: true, isAnimating: false))
+    }
+
+    func testVinylFrameIntervalCapsAtSixtyAndSlowsInLowPowerMode() {
+        XCTAssertEqual(VinylAnimationPolicy.frameInterval(isLowPowerModeEnabled: false), 1.0 / 60.0)
+        XCTAssertEqual(VinylAnimationPolicy.frameInterval(isLowPowerModeEnabled: true), 1.0 / 20.0)
+    }
+
+    func testPlinthFinishAndNextUpDefaultsPersist() {
+        let first = makeViewModel(playback: PlaybackSpy())
+        XCTAssertEqual(first.plinthFinish, .midnight)
+        XCTAssertTrue(first.showsNextUp)
+
+        first.plinthFinish = .walnut
+        first.showsNextUp = false
+        let restored = makeViewModel(playback: PlaybackSpy())
+
+        XCTAssertEqual(restored.plinthFinish, .walnut)
+        XCTAssertFalse(restored.showsNextUp)
+    }
+
+    func testUpcomingTrackFollowsDemoOrder() {
+        let viewModel = makeViewModel(playback: PlaybackSpy())
+        XCTAssertEqual(viewModel.upcomingTrack?.title, DemoCatalog.tracks[1].title)
+    }
+
+    func testNextUpPreviewAppearsOnlyNearTheEndWhilePlaying() async {
+        let playback = PlaybackSpy()
+        let viewModel = makeViewModel(playback: playback)
+        await viewModel.load()
+        await settle()
+        let track = DemoCatalog.tracks[0]
+
+        playback.send(PlaybackSnapshot(track: track, isPlaying: true, elapsedTime: 200, shuffleEnabled: false))
+        await settle()
+        XCTAssertNil(viewModel.nextUpPreview)
+
+        playback.send(PlaybackSnapshot(track: track, isPlaying: true, elapsedTime: 265, shuffleEnabled: false))
+        await settle()
+        XCTAssertEqual(viewModel.nextUpPreview?.title, DemoCatalog.tracks[1].title)
+
+        playback.send(PlaybackSnapshot(track: track, isPlaying: false, elapsedTime: 265, shuffleEnabled: false))
+        await settle()
+        XCTAssertNil(viewModel.nextUpPreview)
+
+        playback.send(PlaybackSnapshot(track: track, isPlaying: true, elapsedTime: 265, shuffleEnabled: false, repeatMode: .track))
+        await settle()
+        XCTAssertNil(viewModel.nextUpPreview)
+
+        viewModel.showsNextUp = false
+        playback.send(PlaybackSnapshot(track: track, isPlaying: true, elapsedTime: 265, shuffleEnabled: false))
+        await settle()
+        XCTAssertNil(viewModel.nextUpPreview)
+    }
+
+    func testTonearmEndsNearRecordLabelAsSongFinishes() {
+        for geometry in [TonearmGeometry.portrait(size: 390), .landscape(size: 390)] {
+            let startDistance = tonearmTipDistance(geometry, groovePosition: 0)
+            let endDistance = tonearmTipDistance(geometry, groovePosition: 1)
+            let recordRadius = geometry == .landscape(size: 390) ? geometry.size * 0.50 : geometry.size * 0.365
+
+            XCTAssertGreaterThan(startDistance, recordRadius * 0.90)
+            XCTAssertLessThan(endDistance, recordRadius * 0.55)
+            XCTAssertLessThan(endDistance, startDistance)
+        }
+    }
+
+    private func tonearmTipDistance(_ geometry: TonearmGeometry, groovePosition: Double) -> CGFloat {
+        let angle = geometry.recordAngle(for: groovePosition) * .pi / 180
+        let tip = CGPoint(
+            x: geometry.pivot.x - geometry.armLength * sin(angle),
+            y: geometry.pivot.y + geometry.armLength * cos(angle)
+        )
+        return hypot(tip.x - geometry.recordCenter.x, tip.y - geometry.recordCenter.y)
     }
 
     func testArtworkImageStoreReusesDecodedImage() async throws {
@@ -398,6 +475,195 @@ final class PlayerViewModelTests: XCTestCase {
 
         XCTAssertNotNil(first)
         XCTAssertTrue(first === second)
+    }
+
+    func testMadeForYouPlaylistsIncludeSavedSpotifyPlaylists() async {
+        let spy = LibrarySpy()
+        spy.playlistList = [
+            SpotifyPlaylist(id: "onrepeat", name: "On Repeat", ownerName: "Spotify", ownerID: "spotify", artworkURL: nil, spotifyURI: "spotify:playlist:onrepeat", itemCount: 30, isCollaborative: false, isPublic: true),
+            SpotifyPlaylist(id: "mine", name: "Road Trip", ownerName: "Alex", ownerID: "alex", artworkURL: nil, spotifyURI: "spotify:playlist:mine", itemCount: 12, isCollaborative: false, isPublic: true)
+        ]
+        let playback = PlaybackSpy()
+        let viewModel = PlayerViewModel(
+            playbackController: playback,
+            libraryService: spy,
+            cracklePlayer: CrackleSpy(),
+            authorization: nil,
+            defaults: defaults,
+            forceDemo: true
+        )
+        await viewModel.load()
+        await settle()
+        XCTAssertEqual(viewModel.madeForYouPlaylists.map(\.title), ["On Repeat"])
+        XCTAssertEqual(viewModel.madeForYouPlaylists.first?.kind, .playlist)
+    }
+
+    func testCachedLibraryRestoresWithoutNetwork() {
+        let cached = CachedLibrary(
+            playlists: [SpotifyPlaylist(id: "onrepeat", name: "On Repeat", ownerName: "Spotify", ownerID: "spotify", artworkURL: nil, spotifyURI: "spotify:playlist:onrepeat", itemCount: 30, isCollaborative: false, isPublic: true)],
+            albums: [SpotifyAlbum(id: "blue", name: "Blue", artistName: "Joni Mitchell", artworkURL: nil, spotifyURI: "spotify:album:blue", itemCount: 10)],
+            likedSongs: .likedSongs(count: 42)
+        )
+        defaults.set(try? JSONEncoder().encode(cached), forKey: "cachedLibrary")
+        let viewModel = PlayerViewModel(
+            playbackController: PlaybackSpy(),
+            libraryService: LibrarySpy(),
+            cracklePlayer: CrackleSpy(),
+            authorization: nil,
+            defaults: defaults,
+            forceDemo: false
+        )
+        XCTAssertEqual(viewModel.playlists.map(\.name), ["On Repeat"])
+        XCTAssertEqual(viewModel.albums.map(\.name), ["Blue"])
+        XCTAssertEqual(viewModel.likedSongs.itemCount, 42)
+        XCTAssertEqual(viewModel.madeForYouPlaylists.map(\.title), ["On Repeat"])
+    }
+
+    func testVinylFlipFollowsReduceMotion() {
+        XCTAssertTrue(VinylFlipPolicy.isEnabled(reduceMotion: false))
+        XCTAssertFalse(VinylFlipPolicy.isEnabled(reduceMotion: true))
+    }
+
+    func testSpotifyPlaylistLinkReadsLinksAndURIs() {
+        let id = "37i9dQZF1Eabcdefghijkl"
+        XCTAssertEqual(SpotifyPlaylistLink.playlistID(from: "https://open.spotify.com/playlist/\(id)?si=abc123"), id)
+        XCTAssertEqual(SpotifyPlaylistLink.playlistID(from: "https://open.spotify.com/intl-en/playlist/\(id)?si=abc123"), id)
+        XCTAssertEqual(SpotifyPlaylistLink.playlistID(from: "Check this out https://open.spotify.com/playlist/\(id)?si=abc123"), id)
+        XCTAssertEqual(SpotifyPlaylistLink.playlistURI(from: "spotify:playlist:\(id)"), "spotify:playlist:\(id)")
+        XCTAssertEqual(SpotifyPlaylistLink.playlistID(from: "spotify:user:alex:playlist:\(id)"), id)
+        XCTAssertNil(SpotifyPlaylistLink.playlistID(from: "https://open.spotify.com/album/\(id)"))
+        XCTAssertNil(SpotifyPlaylistLink.playlistID(from: "https://open.spotify.com/playlist/short"))
+        XCTAssertNil(SpotifyPlaylistLink.playlistID(from: "not a link"))
+    }
+
+    func testSavedSpotifyPlaylistsPersistAndCanBeRemoved() async {
+        let id = "37i9dQZF1Eabcdefghijkl"
+        let viewModel = makeViewModel(playback: PlaybackSpy())
+        XCTAssertFalse(viewModel.addSavedSpotifyPlaylist(link: "not a link", name: "Bad"))
+        XCTAssertTrue(viewModel.addSavedSpotifyPlaylist(link: "https://open.spotify.com/playlist/\(id)?si=abc", name: "On Repeat"))
+        XCTAssertEqual(viewModel.madeForYouShelfItems.map(\.title), ["On Repeat"])
+        XCTAssertEqual(viewModel.madeForYouShelfItems.first?.spotifyURI, "spotify:playlist:\(id)")
+
+        let restored = makeViewModel(playback: PlaybackSpy())
+        await restored.load()
+        await settle()
+        XCTAssertEqual(restored.madeForYouShelfItems.map(\.title), ["On Repeat"])
+
+        restored.select(restored.madeForYouShelfItems[0])
+        await settle()
+        XCTAssertEqual(restored.selectedLibraryItem?.spotifyURI, "spotify:playlist:\(id)")
+
+        restored.removeSavedSpotifyPlaylist(restored.madeForYouShelfItems[0])
+        XCTAssertTrue(restored.madeForYouShelfItems.isEmpty)
+        XCTAssertTrue(makeViewModel(playback: PlaybackSpy()).madeForYouShelfItems.isEmpty)
+    }
+
+    func testLibraryRefreshFailureKeepsCachedLibraryAndConnectionState() async {
+        let spy = LibrarySpy()
+        spy.failing = true
+        let cached = CachedLibrary(
+            playlists: [SpotifyPlaylist(id: "onrepeat", name: "On Repeat", ownerName: "Spotify", ownerID: "spotify", artworkURL: nil, spotifyURI: "spotify:playlist:onrepeat", itemCount: 30, isCollaborative: false, isPublic: true)],
+            albums: [],
+            likedSongs: .likedSongs(count: 3)
+        )
+        defaults.set(try? JSONEncoder().encode(cached), forKey: "cachedLibrary")
+        let viewModel = PlayerViewModel(
+            playbackController: PlaybackSpy(),
+            libraryService: spy,
+            cracklePlayer: CrackleSpy(),
+            authorization: nil,
+            defaults: defaults,
+            forceDemo: false
+        )
+        await viewModel.reloadLibrary()
+        await settle()
+        XCTAssertEqual(viewModel.playlists.map(\.name), ["On Repeat"])
+        XCTAssertNotNil(viewModel.errorMessage)
+        if case .failed = viewModel.connectionState {
+            XCTFail("A library refresh failure must not mark the connection as failed")
+        }
+    }
+
+    func testUnexpectedPlaybackDisconnectStartsReconnect() async {
+        let playback = PlaybackSpy()
+        let viewModel = PlayerViewModel(
+            playbackController: playback,
+            libraryService: LibrarySpy(),
+            cracklePlayer: CrackleSpy(),
+            authorization: nil,
+            defaults: defaults,
+            forceDemo: false
+        )
+        await viewModel.load()
+        await settle()
+        playback.sendDisconnect()
+        await settle()
+        XCTAssertEqual(viewModel.connectionState, .disconnected)
+        XCTAssertEqual(viewModel.connectionTransport, .reconnecting)
+    }
+
+    func testPauseAndResumeUseWebApiWhenAppRemoteIsUnavailable() async {
+        let playback = PlaybackSpy()
+        playback.failsToConnect = true
+        let web = WebPlaybackSpy()
+        let viewModel = PlayerViewModel(
+            playbackController: playback,
+            libraryService: LibrarySpy(),
+            currentPlaybackService: web,
+            cracklePlayer: CrackleSpy(),
+            authorization: nil,
+            defaults: defaults,
+            forceDemo: false
+        )
+        await viewModel.load()
+        await settle()
+        // Spotify DJ is playing from elsewhere in Spotify.
+        playback.send(PlaybackSnapshot(
+            track: DemoCatalog.tracks[0],
+            isPlaying: true,
+            elapsedTime: 30,
+            shuffleEnabled: false,
+            contextURI: "spotify:playlist:dj",
+            contextName: "DJ"
+        ))
+        await settle()
+
+        viewModel.requestPause()
+        await settle(milliseconds: 20)
+        viewModel.requestPlay()
+        await settle(milliseconds: 20)
+
+        XCTAssertEqual(web.calls, ["pause", "resume"])
+        XCTAssertNil(viewModel.selectedLibraryItem)
+        XCTAssertEqual(viewModel.phase, .playing)
+        XCTAssertFalse(playback.actions.contains { if case .play = $0 { true } else { false } })
+    }
+
+    func testStartingSelectedPlaylistWithNoActiveDeviceOpensSpotifyWithThatPlaylist() async {
+        let playback = PlaybackSpy()
+        playback.failsToConnect = true
+        let web = WebPlaybackSpy()
+        web.playError = PlayerError.noActiveDevice
+        let viewModel = PlayerViewModel(
+            playbackController: playback,
+            libraryService: DemoPersonalLibraryService(),
+            currentPlaybackService: web,
+            cracklePlayer: CrackleSpy(),
+            authorization: nil,
+            defaults: defaults,
+            forceDemo: false
+        )
+        await viewModel.load()
+        await settle()
+        viewModel.select(DemoCatalog.playlists[0])
+        await settle()
+        viewModel.requestPlay()
+        await settle(milliseconds: 20)
+
+        let uri = DemoCatalog.playlists[0].spotifyURI
+        XCTAssertEqual(web.calls, ["play:\(uri)"])
+        XCTAssertTrue(playback.actions.contains(.openAndPlay(uri)))
+        XCTAssertEqual(viewModel.phase, .playing)
     }
 
     private func makeViewModel(playback: PlaybackSpy, effect: CrackleSpy = CrackleSpy()) -> PlayerViewModel {
@@ -418,12 +684,18 @@ final class PlayerViewModelTests: XCTestCase {
 
 @MainActor
 private final class PlaybackSpy: PlaybackControlling {
-    enum Action: Equatable { case connect, pause, play(String?), playTrack(String), next, previous, seek(Double), shuffle(Bool), repeatMode(RepeatMode) }
+    enum Action: Equatable { case connect, pause, play(String?), playTrack(String), openAndPlay(String), next, previous, seek(Double), shuffle(Bool), repeatMode(RepeatMode) }
     var actions: [Action] = []
+    var failsToConnect = false
     private var continuation: AsyncStream<PlaybackSnapshot>.Continuation?
+    private var disconnectContinuation: AsyncStream<Void>.Continuation?
     lazy var snapshots = AsyncStream<PlaybackSnapshot> { self.continuation = $0 }
+    lazy var disconnects = AsyncStream<Void> { self.disconnectContinuation = $0 }
 
-    func connect(accessToken: String, wakeURI: String? = nil) async throws { actions.append(.connect) }
+    func connect(accessToken: String) async throws {
+        if failsToConnect { throw PlayerError.notConnected }
+        actions.append(.connect)
+    }
     func handleOpenURL(_ url: URL) -> Bool { false }
     func disconnect() {}
     func play(contextURI: String?) async throws { actions.append(.play(contextURI)) }
@@ -434,7 +706,54 @@ private final class PlaybackSpy: PlaybackControlling {
     func setShuffle(_ enabled: Bool) async throws { actions.append(.shuffle(enabled)) }
     func setRepeat(_ mode: RepeatMode) async throws { actions.append(.repeatMode(mode)) }
     func playTrack(uri: String) async throws { actions.append(.playTrack(uri)) }
+    func openAndPlay(uri: String) async throws { actions.append(.openAndPlay(uri)) }
     func send(_ snapshot: PlaybackSnapshot) { continuation?.yield(snapshot) }
+    func sendDisconnect() { disconnectContinuation?.yield(()) }
+}
+
+@MainActor
+private final class WebPlaybackSpy: CurrentPlaybackServicing, WebPlaybackControlling {
+    var calls: [String] = []
+    var playError: Error?
+
+    func currentPlayback() async throws -> PlaybackSnapshot? { nil }
+    func resume() async throws { calls.append("resume") }
+    func pause() async throws { calls.append("pause") }
+    func skipForward() async throws { calls.append("next") }
+    func skipBackward() async throws { calls.append("previous") }
+    func seek(to progress: Double) async throws { calls.append("seek") }
+    func setShuffle(_ enabled: Bool) async throws { calls.append("shuffle:\(enabled)") }
+    func setRepeat(_ mode: RepeatMode) async throws { calls.append("repeat:\(mode)") }
+    func play(contextURI: String) async throws {
+        calls.append("play:\(contextURI)")
+        if let playError { throw playError }
+    }
+    func playTrack(uri: String) async throws {
+        calls.append("playTrack:\(uri)")
+        if let playError { throw playError }
+    }
+}
+
+@MainActor
+private final class LibrarySpy: PersonalLibraryServicing {
+    var playlistList: [SpotifyPlaylist] = []
+    var albumList: [SpotifyAlbum] = []
+    var failing = false
+
+    func playlists() async throws -> [SpotifyPlaylist] {
+        if failing { throw PlayerError.offline }
+        return playlistList
+    }
+
+    func savedAlbums() async throws -> [SpotifyAlbum] {
+        if failing { throw PlayerError.offline }
+        return albumList
+    }
+
+    func likedSongs() async throws -> RecordPlayer.LibraryItem {
+        if failing { throw PlayerError.offline }
+        return .likedSongs(count: 3)
+    }
 }
 
 @MainActor

@@ -3,6 +3,7 @@ import UIKit
 
 struct NowPlayingView: View {
     @Environment(PlayerViewModel.self) private var player
+    @Environment(PowerStateMonitor.self) private var powerState
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
     @Environment(\.verticalSizeClass) private var verticalSizeClass
@@ -13,19 +14,28 @@ struct NowPlayingView: View {
     @State private var landscapeControlsVisible = true
     @State private var controlsTask: Task<Void, Never>?
     @State private var rotationController = VinylRotationController()
-    @State private var tonearmGroovePosition = 0.45
     @State private var optionFeedback = 0
 
     var body: some View {
         GeometryReader { proxy in
+            let isLandscape = proxy.size.width > proxy.size.height
             ZStack {
                 background
-                if proxy.size.width > proxy.size.height {
+                if isLandscape {
                     landscapeShowcase(size: proxy.size)
                 } else {
                     portraitPlayer
                 }
+                if let next = nextUpPreview, !(isLandscape && landscapeControlsVisible) {
+                    nextUpBar(next)
+                        .padding(.horizontal, 20)
+                        .padding(.bottom, 8)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                        .allowsHitTesting(false)
+                }
             }
+            .animation(.easeInOut(duration: reduceMotion ? 0 : 0.25), value: nextUpPreview)
         }
         .preferredColorScheme(.dark)
         .sensoryFeedback(.selection, trigger: optionFeedback)
@@ -59,8 +69,10 @@ struct NowPlayingView: View {
                     TurntableView(
                         track: player.currentTrack,
                         fallbackArtworkURL: player.selectedLibraryItem?.artworkURL,
+                        labelOverrideURL: labelOverrideURL,
                         vinylStyle: player.vinylStyle,
                         vinylColourChoice: player.vinylColourChoice,
+                        plinthFinish: player.plinthFinish,
                         isPlaying: player.isPlaying,
                         isArmOnRecord: player.isArmOnRecord,
                         rotationController: rotationController,
@@ -85,6 +97,7 @@ struct NowPlayingView: View {
             .padding(.bottom, 34)
         }
         .scrollIndicators(.hidden)
+        .contentMargins(.bottom, player.showsNextUp ? 44 : 0, for: .scrollContent)
     }
 
     private func landscapeShowcase(size: CGSize) -> some View {
@@ -125,9 +138,9 @@ struct NowPlayingView: View {
                         accent: vinylColor,
                         isOnRecord: player.isArmOnRecord,
                         groovePosition: tonearmGroovePosition,
-                        onLanding: { destination, groovePosition in
+                        onLanding: { destination in
                             revealLandscapeControls()
-                            handleTonearmLanding(destination, groovePosition)
+                            handleTonearmLanding(destination)
                         }
                     )
                 }
@@ -228,7 +241,7 @@ struct NowPlayingView: View {
         AnimatedArtworkBackground(
             colours: player.vinylColourChoice.resolvedPalette(for: player.currentTrack),
             reduceMotion: reduceMotion,
-            isActive: isRenderingActive
+            isAnimating: isRenderingActive && player.isPlaying && !powerState.isLowPowerModeEnabled
         )
         .id(player.currentTrack.id)
         .transition(.opacity)
@@ -353,6 +366,35 @@ struct NowPlayingView: View {
 
     private var vinylColor: Color { player.vinylColourChoice.resolvedColor(for: player.currentTrack) }
     private var isRenderingActive: Bool { player.selectedTab == .turntable && scenePhase == .active }
+    private var tonearmGroovePosition: Double {
+        player.isArmOnRecord ? player.tonearmProgress : 0
+    }
+    private var labelOverrideURL: URL? {
+        player.phase == .ready ? player.selectedLibraryItem?.artworkURL : nil
+    }
+    private var nextUpPreview: QueueTrack? { player.nextUpPreview }
+
+    private func nextUpBar(_ next: QueueTrack) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: "text.line.first.and.arrowtriangle.forward")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(vinylColor)
+            Text("Next up")
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(.secondary)
+            Text("\(next.title) · \(next.artist)")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 9)
+        .background(.ultraThinMaterial, in: Capsule())
+        .overlay(Capsule().stroke(.white.opacity(0.12), lineWidth: 1))
+        .shadow(color: .black.opacity(0.3), radius: 12, y: 6)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Next up: \(next.title) by \(next.artist)")
+    }
 
     private var statusText: String {
         if player.phase == .pendingCrackle { return "Vinyl crackle…" }
@@ -387,8 +429,7 @@ struct NowPlayingView: View {
         Task { await player.loadQueue() }
     }
 
-    private func handleTonearmLanding(_ destination: TonearmDestination, _ groovePosition: Double?) {
-        if let groovePosition { tonearmGroovePosition = groovePosition }
+    private func handleTonearmLanding(_ destination: TonearmDestination) {
         player.setTonearm(onRecord: destination == .record)
     }
 
@@ -490,10 +531,10 @@ private struct QueueArtwork: View {
 private struct AnimatedArtworkBackground: View {
     let colours: [Color]
     let reduceMotion: Bool
-    let isActive: Bool
+    let isAnimating: Bool
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 15.0, paused: reduceMotion || !isActive)) { timeline in
+        TimelineView(.animation(minimumInterval: 1.0 / 10.0, paused: reduceMotion || !isAnimating)) { timeline in
             GeometryReader { proxy in
                 let time = reduceMotion ? 0 : timeline.date.timeIntervalSinceReferenceDate
                 let extent = max(proxy.size.width, proxy.size.height)
@@ -558,7 +599,6 @@ private struct AnimatedArtworkBackground: View {
                 )
             )
             .frame(width: diameter, height: diameter)
-            .blur(radius: 48)
             .blendMode(.screen)
     }
 }
