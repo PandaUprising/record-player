@@ -3,9 +3,9 @@
 An 18-second launch film for Record Player, directed with
 [Cinetic Studio](https://github.com/Leonxlnx/cinetic) (v3, MIT).
 
-**Watch:** `RecordPlayer-Launch.mp4` — 1920 × 1080, 60 fps, stereo, 18.0 s.
+**Watch:** 1920 × 1080, 60 fps, stereo, 18.0 s. The file is `RecordPlayer-Launch.mp4` in this folder (19 MB).
 
-[![Play the launch film](photos/endcard.jpg)](RecordPlayer-Launch.mp4)
+https://github.com/user-attachments/assets/836f22da-9f88-4637-ad56-2f1625ad99bc
 
 ## Photos
 
