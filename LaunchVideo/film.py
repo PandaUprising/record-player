@@ -800,6 +800,28 @@ def draw_mac_window(c, cx, cy, scale, t, acc, alpha=1.0, old_acc=None):
                                        [((255, 255, 255), 0.08 * alpha), ((255, 255, 255), 0.0)])))
     c.restore()
 
+    # corner details: deck screws and the speed label (TurntableView.cornerDetails)
+    k = side / 450.0
+    inset = 18 * k
+    lx0, lx1 = pcx - side / 2 + inset, pcx + side / 2 - inset
+    ty0, ty1 = pcy - side / 2 + inset, pcy + side / 2 - inset
+    screw_r = 4.5 * k
+
+    def deck_screw(sx, sy):
+        circle(c, sx, sy, screw_r, fill=mix_rgb((205, 210, 222), (58, 62, 74), 0.45), alpha=0.9 * alpha)
+        circle(c, sx, sy, screw_r, stroke=(10, 9, 14), alpha=0.55 * alpha, sw=1.2 * k)
+        c.drawLine(sx - 0.55 * screw_r, sy + 0.22 * screw_r, sx + 0.55 * screw_r, sy - 0.22 * screw_r,
+                   sk.Paint(AntiAlias=True, Color=skcol((16, 15, 22), 0.7 * alpha), Style=sk.Paint.kStroke_Style,
+                            StrokeWidth=1.5 * k, StrokeCap=sk.Paint.kRound_Cap))
+
+    deck_screw(lx0 + screw_r, ty0 + screw_r)
+    deck_screw(lx1 - screw_r, ty0 + screw_r)
+    deck_screw(lx1 - screw_r, ty1 - screw_r)
+    dot_r = 3.5 * k
+    label_y = ty1 - screw_r
+    circle(c, lx0 + dot_r, label_y, dot_r, fill=acc["primary"], alpha=alpha)
+    text(c, "33 1/3 RPM", lx0 + dot_r * 2 + 7 * k, label_y, 8.6 * k, weight=700, col=WHITE, alpha=0.62 * alpha, align="l")
+
     R = 0.37 * side
     rcx, rcy = pcx, pcy + 4
     glow(c, rcx, rcy, R * 1.9, acc["primary"], 0.22 * alpha)
@@ -832,10 +854,12 @@ def draw_mac_window(c, cx, cy, scale, t, acc, alpha=1.0, old_acc=None):
     circle(c, pcx, cy_ctl, 22, fill=acc["primary"], alpha=alpha)
     circle(c, pcx, cy_ctl, 22, stroke=(255, 255, 255), alpha=0.18 * alpha, sw=1.0)
     icon(c, "pause", pcx, cy_ctl, 11.5, (16, 14, 20), alpha)
-    # option pills
-    for dxp, name, on in ((-134, "shuffle", False), (134, "repeat", True)):
-        rrect(c, pcx + dxp - 23, cy_ctl - 14, 46, 28, 14, fill=(255, 255, 255), alpha=(0.16 if on else 0.07) * alpha)
-        icon(c, name, pcx + dxp, cy_ctl, 7.5, acc["primary"] if on else WHITE, (1.0 if on else 0.75) * alpha)
+    # option pills: shuffle, repeat, Up Next, lyrics (MainWindowView.playbackOptions)
+    for dxp, name, on in ((-81, "shuffle", False), (-27, "repeat", True), (27, "queue", False), (81, "lyrics", False)):
+        rrect(c, pcx + dxp - 22, cy_ctl - 18, 44, 36, 18, fill=(255, 255, 255), alpha=(0.14 if on else 0.065) * alpha)
+        rrect(c, pcx + dxp - 22, cy_ctl - 18, 44, 36, 18, stroke=acc["primary"] if on else (255, 255, 255),
+              alpha=(0.55 if on else 0.08) * alpha, sw=1.0)
+        icon(c, name, pcx + dxp, cy_ctl, 8.0, acc["primary"] if on else WHITE, (1.0 if on else 0.72) * alpha, sw=0.18)
     c.restore()
 
     # ---------------- sidebar
@@ -1330,8 +1354,8 @@ def draw_lockscreen(c, t, acc, aux):
     circle(c, 960, cy_ctl, 33, stroke=(255, 255, 255), alpha=0.22, sw=1.2)
     icon(c, "pause", 960, cy_ctl, 17, (16, 14, 20))
 
-    # options
-    opts = [(-56, "shuffle", True), (0, "repeat", False), (56, "lyrics", False)]
+    # options: shuffle, repeat, Up Next, lyrics (LockScreenView.optionsRow)
+    opts = [(-84, "shuffle", True), (-28, "repeat", False), (28, "queue", False), (84, "lyrics", False)]
     for dxp, name, on in opts:
         rrect(c, 960 + dxp - 23, 846 - 18, 46, 36, 18, fill=(255, 255, 255), alpha=(0.16 if on else 0.08))
         rrect(c, 960 + dxp - 23, 846 - 18, 46, 36, 18, stroke=acc["primary"] if on else (255, 255, 255),
@@ -1341,31 +1365,35 @@ def draw_lockscreen(c, t, acc, aux):
     # unlock zone: hover the pill -> the macOS password field shows through a cutout
     hover = ease(c01((t - 13.82) / 0.24))
     reveal = ease(c01((t - 14.08) / 0.32))
-    pill_w, pill_h = 212, 40
-    px, py = 960 - pill_w / 2, 1030 - pill_h / 2
+    pill_w, pill_h = 166, 52
+    pill_cy = 1024
+    px, py = 960 - pill_w / 2, pill_cy - pill_h / 2
     if reveal < 0.999:
         if hover > 0:
-            glow(c, 960, 1030, 230, acc["primary"], 0.28 * hover * (1 - reveal))
+            glow(c, 960, pill_cy, 220, acc["primary"], 0.28 * hover * (1 - reveal))
         rrect(c, px + 3, py + 4, pill_w - 6, pill_h - 8, (pill_h - 8) / 2, fill=mix_rgb((255, 255, 255), acc["primary"], hover),
               alpha=(0.08 + 0.30 * hover) * (1 - reveal))
         rrect(c, px, py, pill_w, pill_h, pill_h / 2, stroke=mix_rgb((255, 255, 255), acc["primary"], hover),
               alpha=(0.22 + 0.7 * hover) * (1 - reveal), sw=1.2 + 0.8 * hover)
-        icon(c, "lock", 960 - 68, 1030, 5.4, WHITE, (0.62 + 0.36 * hover) * (1 - reveal))
-        text(c, "Hover here to unlock", 960 - 52, 1030, 12.5, weight=600, col=WHITE, alpha=(0.58 + 0.40 * hover) * (1 - reveal), align="l")
+        icon(c, "lock", 960, pill_cy - 10, 5.4, WHITE, (0.62 + 0.36 * hover) * (1 - reveal))
+        text(c, "Hover here to unlock", 960, pill_cy + 11, 11.0, weight=600, col=WHITE,
+             alpha=(0.58 + 0.40 * hover) * (1 - reveal))
     if reveal > 0.001:
         oy = (1 - reveal) * 14
-        gw, gh = 430.0, 92.0
-        gx, gy = 960 - gw / 2, 1080 - 28 - gh + oy
-        soft_shadow(c, 960, gy + gh * 0.62, gw * 0.55, 42, 0.5 * reveal)
-        rrect(c, gx, gy, gw, gh, 26, fill=(13, 12, 20), alpha=0.88 * reveal)
-        rrect(c, gx, gy, gw, gh, 26, stroke=mix_rgb((255, 255, 255), acc["primary"], 0.5), alpha=0.36 * reveal, sw=1.4)
-        rrect(c, gx + 26, gy + 24, 300, 44, 22, fill=(255, 255, 255), alpha=0.09 * reveal)
-        rrect(c, gx + 26, gy + 24, 300, 44, 22, stroke=(255, 255, 255), alpha=0.22 * reveal, sw=1.0)
-        icon(c, "lock", gx + 54, gy + 46, 6.0, WHITE, 0.7 * reveal)
+        gw, gh = 372.0, 86.0
+        gx, gy = 960 - gw / 2, 1080 - 26 - gh + oy
+        soft_shadow(c, 960, gy + gh * 0.62, gw * 0.55, 40, 0.5 * reveal)
+        rrect(c, gx, gy, gw, gh, 24, fill=(13, 12, 20), alpha=0.88 * reveal)
+        rrect(c, gx, gy, gw, gh, 24, stroke=mix_rgb((255, 255, 255), acc["primary"], 0.5), alpha=0.36 * reveal, sw=1.4)
+        fx, fy = gx + 36, gy + 21
+        rrect(c, fx, fy, 262, 44, 22, fill=(255, 255, 255), alpha=0.09 * reveal)
+        rrect(c, fx, fy, 262, 44, 22, stroke=(255, 255, 255), alpha=0.22 * reveal, sw=1.0)
+        icon(c, "lock", fx + 26, fy + 22, 6.0, WHITE, 0.7 * reveal)
         for i in range(8):
-            circle(c, gx + 80 + i * 16, gy + 46, 3.4, fill=WHITE, alpha=0.55 * reveal)
-        circle(c, gx + 300 + 46 + 22, gy + 46, 20, fill=acc["primary"], alpha=reveal)
-        icon(c, "next", gx + 300 + 46 + 22, gy + 46, 8.5, (16, 14, 20), reveal)
+            circle(c, fx + 50 + i * 15, fy + 22, 3.3, fill=WHITE, alpha=0.55 * reveal)
+        bx, by = fx + 262 + 10 + 18, fy + 22
+        circle(c, bx, by, 18, fill=acc["primary"], alpha=reveal)
+        icon(c, "next", bx, by, 7.6, (16, 14, 20), reveal)
     c.restore()
 
     c.restore()
@@ -1387,7 +1415,7 @@ def draw_lockscreen(c, t, acc, aux):
         ax = (1 - q1) ** 2 * x0 + 2 * (1 - q1) * q1 * ((x0 + nx1) / 2 + 70) + q1**2 * nx1
         ay = (1 - q1) ** 2 * y0 + 2 * (1 - q1) * q1 * ((y0 + ny1) / 2 + 46) + q1**2 * ny1
         p2 = ease(c01((t - 13.16) / 0.72))
-        bx1, by1 = 1050.0, 1026.0
+        bx1, by1 = 1032.0, 1046.0
         bx = (1 - p2) ** 2 * nx1 + 2 * (1 - p2) * p2 * ((nx1 + bx1) / 2 + 90) + p2**2 * bx1
         by = (1 - p2) ** 2 * ny1 + 2 * (1 - p2) * p2 * ((ny1 + by1) / 2 + 40) + p2**2 * by1
         x, y = (ax, ay) if t < 13.16 else (bx, by)

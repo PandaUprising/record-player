@@ -3,7 +3,7 @@
 An 18-second launch film for Record Player, directed with
 [Cinetic Studio](https://github.com/Leonxlnx/cinetic) (v3, MIT).
 
-**Watch:** 1920 × 1080, 60 fps, stereo, 18.0 s. The file is `RecordPlayer-Launch.mp4` in this folder (19 MB).
+**Watch:** 1920 × 1080, 60 fps, stereo, 18.0 s. The file is `RecordPlayer-Launch.mp4` in this folder (18 MB).
 
 https://github.com/user-attachments/assets/9cf516db-bf46-4041-b1af-15ff122f84dc
 
@@ -11,7 +11,7 @@ https://github.com/user-attachments/assets/9cf516db-bf46-4041-b1af-15ff122f84dc
 
 Six stills for READMEs and store pages, all 1920 × 1080 JPG, in `photos/`.
 
-![Mac window and iPhone library side by side, with the line "Your library, on Mac and iPhone."](photos/hero.jpg)
+![Mac window and iPhone library side by side, with the line "Your library, on Mac and iPhone."](photos/hero.jpg?v=3)
 
 | iPhone library | iPhone landscape player |
 | :---: | :---: |
@@ -19,14 +19,14 @@ Six stills for READMEs and store pages, all 1920 × 1080 JPG, in `photos/`.
 
 | Mac library window | Mac lock screen player |
 | :---: | :---: |
-| ![Mac library window: Blue Hours in teal](photos/mac-library.jpg) | ![Mac lock screen player: Afterglow in coral, unlock box open](photos/mac-lockscreen.jpg) |
+| ![Mac library window: Blue Hours in teal](photos/mac-library.jpg?v=3) | ![Mac lock screen player: Afterglow in coral, unlock box open](photos/mac-lockscreen.jpg?v=3) |
 
 ![End card: app icon, name and tagline](photos/endcard.jpg)
 
 All six are drawn from the same scene as the film. They are reconstructions,
-not screen captures. `python film.py photos` rebuilds them. Embedded copy and
-the mouse cursor are hidden in the photo versions, except in `hero.jpg`.
-They use the demo library, not live Spotify data.
+not screen captures. `python film.py photos` rebuilds them. Embedded copy is
+hidden in the photo versions except in `hero.jpg`, and the mouse cursor is
+hidden in all six. They use the demo library, not live Spotify data.
 
 ## What it shows
 
@@ -55,8 +55,11 @@ a bell chime and a whoosh: 3.3 s (coral → teal), 9.86 s (teal → violet),
   iPhone landscape player and Mac lock screen player are drawn from code. They
   follow the layouts, copy and proportions in the app source
   (`RecordPlayer/Views/*`, `RecordPlayerMac/Views/MainWindowView.swift`,
-  `RecordPlayerMac/LockScreen/LockScreenView.swift`). Buttons, cursor, taps and
-  progress are staged for the film.
+  `RecordPlayerMac/Views/TurntableViews.swift`,
+  `RecordPlayerMac/LockScreen/LockScreenView.swift`). That includes the plinth
+  screws and speed label, the four option buttons (Shuffle, Repeat, Up Next,
+  Lyrics), and the stacked "Hover here to unlock" pill. Buttons, cursor, taps
+  and progress are staged for the film.
 - **Demo content** (tracks, artists, playlists) comes from the app's
   `DemoCatalog`: *Afterglow* — The Night Lines (*Last Light*), *Blue Hours* —
   Mara Vale (*Low Tide*), *Half Awake* — Common Places (*Mirage*), plus
@@ -78,6 +81,9 @@ python -m pip install numpy scipy skia-python uharfbuzz opencv-python-headless
 
 Fonts: SF Pro and SF Pro Rounded from macOS (`/System/Library/Fonts/SFNS.ttf`,
 `SFNSRounded.ttf`). They are used locally for the lettering and are not bundled.
+
+`assets/` (covers, icon cut-out, vinyl, backdrops) and `audio/score.wav` are
+build outputs and are not committed; the two scripts below make them.
 
 ```sh
 python covers.py          # draws assets/ (covers, icon cut-out, vinyl, backdrops)
@@ -105,5 +111,7 @@ Stills: `python film.py still 1.6 6.3 9.2`, contact sheet:
 
 - The reconstruction cannot show live Spotify data, artwork loading or real
   taps. No real account content appears in frame.
+- The lyrics column and Settings are not shown. Demo songs have no lyrics
+  lookup, so the film leaves the lyrics panel out.
 - The film was reviewed as stills and contact sheets; no human listening check
   was possible here. Run the mix past your own ears before sharing.
