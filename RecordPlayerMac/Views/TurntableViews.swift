@@ -462,6 +462,14 @@ private struct RotatingVinyl<Content: View>: NSViewRepresentable {
         private var appliedKey: AppliedKey?
         private var appliedSize: CGSize = .zero
 
+        // Workaround for a Swift 6.3 optimizer crash (swiftlang/swift#87462): with
+        // MainActor default isolation, the synthesized deinit of this class inside
+        // the generic RotatingVinyl crashes the compiler in Release builds. An
+        // explicit unoptimized deinit avoids it. Remove it once CI uses Xcode 27
+        // (Swift 6.4), which has the fix.
+        @_optimize(none)
+        deinit {}
+
         private struct AppliedKey: Equatable {
             let isSpinning: Bool
             let generation: Int
