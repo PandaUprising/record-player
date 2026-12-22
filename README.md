@@ -193,7 +193,7 @@ gh workflow run build.yml -f publish_release=true -f release_type=major    # lar
 
 Or open the **Actions** tab, choose *build* → **Run workflow**, and pick the release type. Pushing a tag that starts with `v` (`git tag v1.1.0 && git push --tags`) runs the same workflow and publishes that exact version.
 
-The **Run workflow** button and `gh workflow run build.yml` need the workflow file on the default branch (`main`). Until this branch is merged into `main`, push a version tag to run it.
+The **Run workflow** button and `gh workflow run build.yml` need the workflow file on the default branch (`main`).
 
 | `release_type` | Use it for | From `v1.0.0` |
 |---|---|---|
@@ -207,10 +207,11 @@ The workflow runs on `macos-latest` and:
 1. plans the version from the latest release and `release_type`, or from the pushed tag, and writes it to `VERSION`;
 2. prints the Xcode, Swift, and SDK versions;
 3. runs the Mac tests (`RecordPlayerMac` scheme);
-4. runs the iPhone tests (`RecordPlayer` scheme on an available iPhone Simulator);
-5. builds the unsigned iPhone IPA (`./scripts/build_ios.sh`) and the Mac app and DMG (`./scripts/build_mac.sh`);
-6. uploads both files as build artifacts;
-7. when publishing, creates or updates a release with both files, their checksums, and a changelog generated from the commits since the last release.
+4. builds the unsigned iPhone IPA (`./scripts/build_ios.sh`) and the Mac app and DMG (`./scripts/build_mac.sh`);
+5. uploads both files as build artifacts;
+6. when publishing, creates or updates a release with both files, their checksums, and a changelog generated from the commits since the last release.
+
+The iPhone tests (`RecordPlayer` scheme) are not run in CI because the Simulator on the GitHub runner kept stopping them mid-run. Run them locally in Xcode on an iPhone or Simulator (**Product > Test**) before a release.
 
 When a release will be published, the chosen version is written to `VERSION` before the build and passed to both apps, so the app version, the file names, and the release tag all match. A build-only run uses the `VERSION` already in the repo.
 

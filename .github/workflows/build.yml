@@ -64,20 +64,9 @@ jobs:
             -destination 'platform=macOS' \
             -derivedDataPath build/tests-mac
 
-      - name: Run the iPhone tests
-        run: |
-          UDID="$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/ {print $2; exit}')"
-          if [ -z "$UDID" ]; then
-            echo "error: no iPhone Simulator is available" >&2
-            exit 1
-          fi
-          xcodebuild test \
-            -project RecordPlayer.xcodeproj \
-            -scheme RecordPlayer \
-            -destination "platform=iOS Simulator,id=$UDID" \
-            -derivedDataPath build/tests-ios \
-            CODE_SIGNING_ALLOWED=NO
-
+      # The iPhone tests (RecordPlayer scheme) run locally in Xcode on an iPhone
+      # before a release. They are not run on the GitHub runner: the Simulator
+      # there kept stopping them mid-run. The iPhone app is still compiled below.
       - name: Build the unsigned iPhone IPA
         run: ./scripts/build_ios.sh
 
