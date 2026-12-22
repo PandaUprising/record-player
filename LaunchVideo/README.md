@@ -15,7 +15,7 @@ Six stills for READMEs and store pages, all 1920 × 1080 JPG, in `photos/`.
 
 | iPhone library | iPhone landscape player |
 | :---: | :---: |
-| ![iPhone library: Your Records](photos/iphone-library.jpg) | ![iPhone landscape player: Mirage in violet](photos/iphone-landscape.jpg) |
+| ![iPhone library: Your Records](photos/iphone-library.jpg) | ![iPhone landscape player: Mirage in violet](photos/iphone-landscape.jpg?v=2) |
 
 | Mac library window | Mac lock screen player |
 | :---: | :---: |

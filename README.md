@@ -47,7 +47,7 @@ The full-quality file ([`LaunchVideo/RecordPlayer-Launch.mp4`](LaunchVideo/Recor
 
 | iPhone library | iPhone landscape player |
 | :---: | :---: |
-| ![iPhone library: Your Records](LaunchVideo/photos/iphone-library.jpg) | ![iPhone landscape player: Mirage in violet](LaunchVideo/photos/iphone-landscape.jpg) |
+| ![iPhone library: Your Records](LaunchVideo/photos/iphone-library.jpg) | ![iPhone landscape player: Mirage in violet](LaunchVideo/photos/iphone-landscape.jpg?v=2) |
 
 | Mac library window | Mac lock screen player |
 | :---: | :---: |
